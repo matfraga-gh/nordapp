@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 
-console.log("NORDAPP v0.17.4 · Toast em vez de alert · 2026-11-28");
+console.log("NORDAPP v0.17.5 · Confirmadas recentes na bandeja · 2026-11-28");
 
 // ── SUPABASE (mesma BD da app atual) ──────────────────────────────────
 var SB_URL = "https://cmtbmpzklorhmgkwvcfa.supabase.co";
@@ -230,7 +230,7 @@ function updatePainelHeader(){
     document.getElementById("userPillRole").textContent = (ROLE_LABELS[currentRole] || currentRole).replace(/^[^\s]+\s/, "");
   }
   // Build stamp
-  document.getElementById("buildStamp").textContent = "NORDAPP v0.17.4 · build 2026-11-28";
+  document.getElementById("buildStamp").textContent = "NORDAPP v0.17.5 · build 2026-11-28";
 }
 
 function renderPainelGrid(){
@@ -5079,17 +5079,20 @@ async function goToBandejaReservas(){
 
 async function renderBandejaReservas(){
   var body = document.getElementById("bandejaBody");
-  var r = await api("reservas?select=id,codigo_reserva,nome,apto,checkin,checkout,adultos,criancas,total,anticipo,status,canal,telefone,email,obs_comercial,adic_cafe,adic_cozinheira,adic_early_ci,adic_late_co,aguardando_desde,created_at&status=in.(pre_reserva,em_cotizacao,cotizacao_enviada,aceita_pendente_dados,aguardando_anticipo)&order=created_at.desc");
+  // Pendentes + confirmadas recentes (últimas 48h) + ficha completa
+  var r = await api("reservas?select=id,codigo_reserva,nome,apto,checkin,checkout,adultos,criancas,total,anticipo,status,canal,telefone,email,obs_comercial,adic_cafe,adic_cozinheira,adic_early_ci,adic_late_co,aguardando_desde,data_confirmacao,pago_anticipo,pago_saldo,created_at&status=in.(pre_reserva,em_cotizacao,cotizacao_enviada,aceita_pendente_dados,aguardando_anticipo,confirmada)&order=created_at.desc");
   if(!r){ body.innerHTML = '<div class="empty">Erro ao carregar</div>'; return; }
   _bandejaData = r;
 
   // Classificar
   var now = new Date();
+  var limite48h = now.getTime() - 48*60*60*1000;
   var grupos = {
-    urgentes: [],  // aguardando_anticipo com < 6h restantes
+    urgentes: [],   // aguardando_anticipo com < 6h restantes
     aguardando: [], // aguardando_anticipo com > 6h
-    cotizacao: [], // em_cotizacao + cotizacao_enviada + aceita_pendente_dados
-    pre: []        // pre_reserva
+    cotizacao: [],  // em_cotizacao + cotizacao_enviada + aceita_pendente_dados
+    pre: [],        // pre_reserva
+    confirmadas: [] // confirmadas nas últimas 48h
   };
 
   r.forEach(function(res){
@@ -5103,6 +5106,9 @@ async function renderBandejaReservas(){
       else grupos.aguardando.push(res);
     } else if(res.status === 'pre_reserva'){
       grupos.pre.push(res);
+    } else if(res.status === 'confirmada'){
+      var dc = res.data_confirmacao ? new Date(res.data_confirmacao).getTime() : 0;
+      if(dc > limite48h) grupos.confirmadas.push(res);
     } else {
       grupos.cotizacao.push(res);
     }
@@ -5140,8 +5146,15 @@ async function renderBandejaReservas(){
     html += grupos.pre.map(bandRow).join("");
     html += '</div>';
   }
-  if(html === ''){
-    html = '<div class="empty" style="padding:40px;text-align:center;color:var(--muted)">✓ Nada pendente — tudo em dia!</div>';
+  var pendentes = grupos.urgentes.length + grupos.aguardando.length + grupos.cotizacao.length + grupos.pre.length;
+  if(pendentes === 0){
+    html += '<div class="empty" style="padding:30px;text-align:center;color:var(--muted);background:var(--sand);border-radius:10px">✓ Nada pendente — tudo em dia!</div>';
+  }
+  if(grupos.confirmadas.length > 0){
+    html += '<div class="band-section band-sec-ok">';
+    html += '<h3>✓ Confirmadas recentes · últimas 48h ('+grupos.confirmadas.length+')</h3>';
+    html += grupos.confirmadas.map(bandRow).join("");
+    html += '</div>';
   }
   body.innerHTML = html;
 

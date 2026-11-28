@@ -2348,3 +2348,6 @@ a { color: var(--ocean); text-decoration: none; }
 }
 .btn-wa:hover { background: #1ebe57; }
 .btn-wa svg { display: block; }
+
+.band-sec-ok { border-top: 3px solid #27ae60; opacity: 0.85; }
+.band-sec-ok h3 { color: #196f3d; }
