@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 
-console.log("NORDAPP v0.17.3 · Apto select + refresh bandeja · 2026-11-28");
+console.log("NORDAPP v0.17.4 · Toast em vez de alert · 2026-11-28");
 
 // ── SUPABASE (mesma BD da app atual) ──────────────────────────────────
 var SB_URL = "https://cmtbmpzklorhmgkwvcfa.supabase.co";
@@ -230,7 +230,7 @@ function updatePainelHeader(){
     document.getElementById("userPillRole").textContent = (ROLE_LABELS[currentRole] || currentRole).replace(/^[^\s]+\s/, "");
   }
   // Build stamp
-  document.getElementById("buildStamp").textContent = "NORDAPP v0.17.3 · build 2026-11-28";
+  document.getElementById("buildStamp").textContent = "NORDAPP v0.17.4 · build 2026-11-28";
 }
 
 function renderPainelGrid(){
@@ -5215,7 +5215,7 @@ var _pagRsvAtual = null;
 
 async function openPagamentoReservaModal(reservaId, tipoDefault){
   var r = await api("reservas?id=eq." + reservaId + "&select=*");
-  if(!r || r.length === 0){ alert("Reserva não encontrada"); return; }
+  if(!r || r.length === 0){ showToast("Reserva não encontrada"); return; }
   var res = r[0];
   _pagRsvAtual = res;
 
@@ -5288,8 +5288,8 @@ async function salvarPagamentoReserva(){
   var moeda = (meio === 'dinheiro_usd') ? 'USD' : (meio === 'dinheiro_ars' ? 'ARS' : 'BRL');
   var valor_brl = (moeda === 'BRL') ? valor : (valor * (cambio||0));
 
-  if(!data || !valor || valor <= 0){ alert("Data e valor obrigatórios"); return; }
-  if(moeda !== 'BRL' && (!cambio || cambio <= 0)){ alert("Informe o câmbio"); return; }
+  if(!data || !valor || valor <= 0){ showToast("Data e valor obrigatórios"); return; }
+  if(moeda !== 'BRL' && (!cambio || cambio <= 0)){ showToast("Informe o câmbio"); return; }
 
   var btn = document.getElementById("btnSalvarPagRsv");
   btn.disabled = true; btn.textContent = "Salvando...";
@@ -5309,7 +5309,7 @@ async function salvarPagamentoReserva(){
   };
 
   var r = await api("pagamentos_reserva", "POST", payload);
-  if(!r){ alert("Erro ao salvar pagamento"); btn.disabled = false; btn.textContent = "Registrar pagamento e confirmar reserva"; return; }
+  if(!r){ showToast("Erro ao salvar pagamento"); btn.disabled = false; btn.textContent = "Registrar pagamento e confirmar reserva"; return; }
 
   // Atualizar status da reserva
   var patch = {};
@@ -5335,7 +5335,7 @@ async function salvarPagamentoReserva(){
   if(document.getElementById("viewBandejaReservas").classList.contains("active")) renderBandejaReservas();
   if(typeof renderCaixa === 'function' && document.getElementById("viewCaixa") && document.getElementById("viewCaixa").classList.contains("active")) renderCaixa();
 
-  alert("✓ Pagamento registrado e reserva " + (tipo==='antecipo'?'confirmada':'atualizada') + "!");
+  showToast("✓ Pagamento registrado · reserva " + (tipo==='antecipo'?'confirmada':'atualizada'));
 }
 
 // ═════════════════════════════════════════════════════════════════════
