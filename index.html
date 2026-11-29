@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script>if(typeof pdfjsLib !== 'undefined') pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';</script>
-<link rel="stylesheet" href="styles.css?v=0.18.0">
+<link rel="stylesheet" href="styles.css?v=0.19.0">
 </head>
 <body>
 
@@ -815,6 +815,91 @@
 </div>
 
 <!-- ══ MÓDULO CALENDÁRIO DE DISPONIBILIDADE ════════════════════════════ -->
+<!-- ══ HÓSPEDES · CRM ══════════════════════════════════════════════════ -->
+<div id="viewHospedes" class="view">
+  <div class="content">
+    <div class="module-header">
+      <button class="btn-back" data-nav="hubVendas">← Vendas</button>
+      <div class="module-title-block">
+        <div class="module-title">👥 Hóspedes</div>
+        <div class="module-subtitle">CRM e histórico</div>
+      </div>
+    </div>
+
+    <div class="hosp-kpis">
+      <div class="hosp-kpi"><div class="hosp-k-n" id="hospKpiTotal">—</div><div class="hosp-k-l">👥 Total hóspedes</div></div>
+      <div class="hosp-kpi"><div class="hosp-k-n" id="hospKpiFieis">—</div><div class="hosp-k-l">⭐ Fiéis (5+)</div></div>
+      <div class="hosp-kpi"><div class="hosp-k-n" id="hospKpiRec">—</div><div class="hosp-k-l">🔄 Recorrentes</div></div>
+      <div class="hosp-kpi"><div class="hosp-k-n" id="hospKpiNovos">—</div><div class="hosp-k-l">🆕 Novos (1 estadia)</div></div>
+    </div>
+
+    <div class="hosp-filtros">
+      <input type="text" id="hospBusca" placeholder="🔍 Nome, CPF, email, telefone...">
+      <select id="hospCategoria">
+        <option value="">Todas as categorias</option>
+        <option value="vip">💎 VIP</option>
+        <option value="fiel">⭐ Fiel (5+ estadias)</option>
+        <option value="recorrente">🔄 Recorrente (2-4)</option>
+        <option value="novo">🆕 Novo (1)</option>
+        <option value="blacklist">🚫 Blacklist</option>
+      </select>
+      <select id="hospPais">
+        <option value="">Todos os países</option>
+      </select>
+      <select id="hospUltima">
+        <option value="">Última estadia: qualquer</option>
+        <option value="30">Últimos 30 dias</option>
+        <option value="90">Últimos 90 dias</option>
+        <option value="180">Últimos 6 meses</option>
+        <option value="365">Último ano</option>
+        <option value="old">Há mais de 1 ano</option>
+        <option value="nunca">Nunca se hospedou</option>
+      </select>
+      <select id="hospOrden">
+        <option value="ultima_desc">Última estadia ↓</option>
+        <option value="total_desc">Total gasto ↓</option>
+        <option value="estadias_desc"># Estadias ↓</option>
+        <option value="nome_asc">Nome A-Z</option>
+      </select>
+    </div>
+
+    <div class="hosp-tabela-wrap">
+      <table class="hosp-tabela" id="hospTabela">
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th>Contato</th>
+            <th>País</th>
+            <th>Estadias</th>
+            <th>Última</th>
+            <th>Último apto</th>
+            <th>Total gasto</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="hospTbody"><tr><td colspan="8" class="loading">Carregando...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Ficha Hóspede -->
+<div class="overlay" id="modalHospede">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <span class="modal-title" id="hospFichaTitle">Ficha do hóspede</span>
+      <button class="btn-x" id="btnCloseHosp">×</button>
+    </div>
+    <div class="modal-body" id="hospFichaBody">
+      <div class="loading">Carregando...</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" id="btnHospWa">💬 WhatsApp</button>
+      <button class="btn-primary" id="btnHospSave">💾 Salvar alterações</button>
+    </div>
+  </div>
+</div>
+
 <!-- ══ COMUNICAÇÕES · TEMPLATES WHATSAPP ═══════════════════════════════ -->
 <div id="viewComunicacoes" class="view">
   <div class="content">
@@ -1746,6 +1831,6 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=0.18.0"></script>
+<script src="app.js?v=0.19.0"></script>
 </body>
 </html>

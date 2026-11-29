@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 
-console.log("NORDAPP v0.18.0 · Comunicações + limpeza tiles · 2026-11-29");
+console.log("NORDAPP v0.19.0 · Hóspedes CRM · 2026-11-29");
 
 // ── SUPABASE (mesma BD da app atual) ──────────────────────────────────
 var SB_URL = "https://cmtbmpzklorhmgkwvcfa.supabase.co";
@@ -230,7 +230,7 @@ function updatePainelHeader(){
     document.getElementById("userPillRole").textContent = (ROLE_LABELS[currentRole] || currentRole).replace(/^[^\s]+\s/, "");
   }
   // Build stamp
-  document.getElementById("buildStamp").textContent = "NORDAPP v0.18.0 · build 2026-11-29";
+  document.getElementById("buildStamp").textContent = "NORDAPP v0.19.0 · build 2026-11-29";
 }
 
 function renderPainelGrid(){
@@ -352,6 +352,7 @@ function goToModule(moduleId, parentHubId, title){
   if(moduleId === "disponibilidade"){ goToCalendario(); return; }
   if(moduleId === "bandeja"){ goToBandejaReservas(); return; }
   if(moduleId === "comunicacoes"){ goToComunicacoes(); return; }
+  if(moduleId === "hospedes"){ goToHospedes(); return; }
   if(moduleId === "caixa"){ goToCaixa(); return; }
   if(moduleId === "egresos"){ goToEgresos(); return; }
   if(moduleId === "retiros_socios"){ goToRetiros(); return; }
@@ -5055,6 +5056,282 @@ async function goToCalendario(){
 }
 
 // ═════════════════════════════════════════════════════════════════════
+// HÓSPEDES · CRM
+// ═════════════════════════════════════════════════════════════════════
+var _hospedesData = [];
+var _hospedeAtual = null;
+var _hospedeReservas = [];
+
+function hospCategoria(h){
+  if(h.blacklist) return 'blacklist';
+  var n = Number(h.total_estadias)||0;
+  if(n >= 5) return 'fiel';
+  if(n >= 2) return 'recorrente';
+  if(n === 1) return 'novo';
+  return 'sem_estadia';
+}
+
+function hospBadges(h){
+  var out = [];
+  if(h.blacklist) out.push('<span class="hb hb-bl">🚫 Blacklist</span>');
+  if(Array.isArray(h.tags) && h.tags.indexOf('VIP') >= 0) out.push('<span class="hb hb-vip">💎 VIP</span>');
+  var cat = hospCategoria(h);
+  if(cat === 'fiel') out.push('<span class="hb hb-fiel">⭐ Fiel</span>');
+  else if(cat === 'recorrente') out.push('<span class="hb hb-rec">🔄 Recorrente</span>');
+  else if(cat === 'novo') out.push('<span class="hb hb-novo">🆕 Novo</span>');
+  (h.tags || []).filter(function(t){ return t !== 'VIP'; }).forEach(function(t){
+    out.push('<span class="hb hb-tag">'+escapeHtml(t)+'</span>');
+  });
+  // Aniversário este mês
+  if(h.data_nascimento){
+    var dn = new Date(h.data_nascimento);
+    if(dn.getMonth() === new Date().getMonth()) out.push('<span class="hb hb-bday">🎂 Aniversário</span>');
+  }
+  return out.join('');
+}
+
+async function goToHospedes(){
+  showView("viewHospedes");
+  await loadHospedesData();
+}
+
+async function loadHospedesData(){
+  var r = await api("hospedes_stats?order=ultima_estadia.desc.nullslast");
+  _hospedesData = r || [];
+  // Popular filtro de países
+  var paises = {};
+  _hospedesData.forEach(function(h){ if(h.pais_residencia) paises[h.pais_residencia] = true; });
+  var selP = document.getElementById("hospPais");
+  var valAnterior = selP.value;
+  selP.innerHTML = '<option value="">Todos os países</option>' +
+    Object.keys(paises).sort().map(function(p){ return '<option value="'+escapeHtml(p)+'">'+escapeHtml(p)+'</option>'; }).join("");
+  selP.value = valAnterior;
+  // KPIs
+  var total = _hospedesData.length;
+  var fieis = _hospedesData.filter(function(h){ return hospCategoria(h) === 'fiel'; }).length;
+  var rec = _hospedesData.filter(function(h){ return hospCategoria(h) === 'recorrente'; }).length;
+  var novos = _hospedesData.filter(function(h){ return hospCategoria(h) === 'novo'; }).length;
+  document.getElementById("hospKpiTotal").textContent = total;
+  document.getElementById("hospKpiFieis").textContent = fieis;
+  document.getElementById("hospKpiRec").textContent = rec;
+  document.getElementById("hospKpiNovos").textContent = novos;
+  renderHospedesTabela();
+}
+
+function renderHospedesTabela(){
+  var busca = (document.getElementById("hospBusca").value || "").toLowerCase().trim();
+  var cat = document.getElementById("hospCategoria").value;
+  var pais = document.getElementById("hospPais").value;
+  var ult = document.getElementById("hospUltima").value;
+  var ord = document.getElementById("hospOrden").value;
+
+  var hoje = new Date();
+  var filtered = _hospedesData.filter(function(h){
+    if(busca){
+      var hay = [(h.nome||""), (h.documento||""), (h.email||""), (h.telefone||"")].join(" ").toLowerCase();
+      if(hay.indexOf(busca) < 0) return false;
+    }
+    if(cat === 'vip' && !(Array.isArray(h.tags) && h.tags.indexOf('VIP') >= 0)) return false;
+    if(cat === 'blacklist' && !h.blacklist) return false;
+    if(['fiel','recorrente','novo'].indexOf(cat) >= 0 && hospCategoria(h) !== cat) return false;
+    if(pais && h.pais_residencia !== pais) return false;
+    if(ult){
+      var ue = h.ultima_estadia ? new Date(h.ultima_estadia) : null;
+      if(ult === 'nunca' && ue) return false;
+      if(ult !== 'nunca' && !ue) return false;
+      if(ult === 'old' && ue){
+        var dias = (hoje - ue) / 86400000;
+        if(dias <= 365) return false;
+      }
+      if(['30','90','180','365'].indexOf(ult) >= 0 && ue){
+        var dias = (hoje - ue) / 86400000;
+        if(dias > Number(ult)) return false;
+      }
+    }
+    return true;
+  });
+
+  // Ordenação
+  filtered.sort(function(a,b){
+    if(ord === 'total_desc') return (Number(b.total_gasto)||0) - (Number(a.total_gasto)||0);
+    if(ord === 'estadias_desc') return (Number(b.total_estadias)||0) - (Number(a.total_estadias)||0);
+    if(ord === 'nome_asc') return (a.nome||"").localeCompare(b.nome||"");
+    // ultima_desc default
+    var ua = a.ultima_estadia ? new Date(a.ultima_estadia).getTime() : 0;
+    var ub = b.ultima_estadia ? new Date(b.ultima_estadia).getTime() : 0;
+    return ub - ua;
+  });
+
+  var tbody = document.getElementById("hospTbody");
+  if(filtered.length === 0){
+    tbody.innerHTML = '<tr><td colspan="8" class="empty" style="text-align:center;padding:20px;color:var(--text-soft)">Nenhum hóspede corresponde aos filtros</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filtered.map(function(h){
+    var contato = [];
+    if(h.telefone) contato.push('📱 '+escapeHtml(h.telefone));
+    if(h.email) contato.push('✉ '+escapeHtml(h.email));
+    var ult = h.ultima_estadia ? fmtDate(h.ultima_estadia) : '—';
+    var diasHa = '';
+    if(h.ultima_estadia){
+      var d = Math.floor((hoje - new Date(h.ultima_estadia))/86400000);
+      diasHa = ' <span class="hosp-dias-ha">('+(d===0?'hoje':(d===1?'ontem':'há '+d+'d'))+')</span>';
+    }
+    var total = Number(h.total_gasto)||0;
+    return '<tr data-id="'+h.hospede_id+'">'+
+      '<td><div class="hosp-nome">'+escapeHtml(h.nome||"—")+'</div><div class="hosp-badges">'+hospBadges(h)+'</div></td>'+
+      '<td class="hosp-contato">'+contato.join('<br>')+'</td>'+
+      '<td>'+escapeHtml(h.pais_residencia || h.nacionalidade || '—')+'</td>'+
+      '<td style="text-align:center"><b>'+(h.total_estadias||0)+'</b></td>'+
+      '<td>'+ult+diasHa+'</td>'+
+      '<td>'+escapeHtml(h.ultima_unidade||'—')+'</td>'+
+      '<td style="text-align:right"><b>R$ '+total.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+'</b></td>'+
+      '<td><button class="btn-ghost btn-sm" data-abrir="'+h.hospede_id+'">Ver →</button></td>'+
+    '</tr>';
+  }).join("");
+  tbody.querySelectorAll("[data-abrir]").forEach(function(b){
+    b.onclick = function(){ openFichaHospedeCRM(b.dataset.abrir); };
+  });
+  tbody.querySelectorAll("tr[data-id]").forEach(function(tr){
+    tr.style.cursor = 'pointer';
+    tr.onclick = function(e){ if(e.target.closest('button')) return; openFichaHospedeCRM(tr.dataset.id); };
+  });
+}
+
+async function openFichaHospedeCRM(id){
+  var h = _hospedesData.find(function(x){ return String(x.hospede_id) === String(id); });
+  if(!h) return;
+  _hospedeAtual = h;
+  // Buscar reservas do hóspede
+  var r = await api("reservas?hospede_id=eq." + id + "&select=id,codigo_reserva,apto,checkin,checkout,adultos,criancas,total,status,canal&order=checkin.desc");
+  _hospedeReservas = r || [];
+  renderHospedeFicha();
+  document.getElementById("modalHospede").classList.add("open");
+}
+
+function renderHospedeFicha(){
+  var h = _hospedeAtual;
+  var noitesTot = Number(h.noites_totais)||0;
+  var ticket = Number(h.ticket_medio)||0;
+  var total = Number(h.total_gasto)||0;
+  var est = Number(h.total_estadias)||0;
+  document.getElementById("hospFichaTitle").textContent = "Ficha · " + (h.nome || "—");
+
+  // KPIs
+  var kpisHtml = '<div class="hosp-f-kpis">'+
+    '<div class="hfk"><div class="hfk-n">'+est+'</div><div class="hfk-l">Estadias</div></div>'+
+    '<div class="hfk"><div class="hfk-n">'+noitesTot+'</div><div class="hfk-l">Noites</div></div>'+
+    '<div class="hfk"><div class="hfk-n">R$ '+total.toLocaleString("pt-BR",{minimumFractionDigits:0,maximumFractionDigits:0})+'</div><div class="hfk-l">Total gasto</div></div>'+
+    '<div class="hfk"><div class="hfk-n">R$ '+ticket.toLocaleString("pt-BR",{minimumFractionDigits:0,maximumFractionDigits:0})+'</div><div class="hfk-l">Ticket médio</div></div>'+
+  '</div>';
+
+  // Dados editáveis
+  var tagsVal = Array.isArray(h.tags) ? h.tags.join(", ") : "";
+  var dadosHtml = '<div class="hosp-f-section"><h4>📇 Dados de contato</h4>'+
+    '<div class="row-2">'+
+      '<div><label>Nome</label><input id="hfNome" type="text" value="'+escapeHtml(h.nome||"")+'"></div>'+
+      '<div><label>CPF/Passaporte</label><input id="hfDoc" type="text" value="'+escapeHtml(h.documento||"")+'"></div>'+
+    '</div>'+
+    '<div class="row-2">'+
+      '<div><label>Email</label><input id="hfEmail" type="email" value="'+escapeHtml(h.email||"")+'"></div>'+
+      '<div><label>Telefone</label><input id="hfTel" type="tel" value="'+escapeHtml(h.telefone||"")+'"></div>'+
+    '</div>'+
+    '<div class="row-2">'+
+      '<div><label>Nacionalidade</label><input id="hfNac" type="text" value="'+escapeHtml(h.nacionalidade||"")+'"></div>'+
+      '<div><label>País de residência</label><input id="hfPais" type="text" value="'+escapeHtml(h.pais_residencia||"")+'"></div>'+
+    '</div>'+
+    '<div class="row-2">'+
+      '<div><label>Data de nascimento</label><input id="hfNasc" type="date" value="'+(h.data_nascimento||"")+'"></div>'+
+      '<div><label>Tags (vírgula, ex: VIP, Família)</label><input id="hfTags" type="text" value="'+escapeHtml(tagsVal)+'"></div>'+
+    '</div>'+
+    '<div class="row-2">'+
+      '<div><label><input id="hfBl" type="checkbox" '+(h.blacklist?"checked":"")+'> 🚫 Blacklist (não aceitar reservas)</label></div>'+
+    '</div>'+
+  '</div>';
+
+  var notasHtml = '<div class="hosp-f-section"><h4>📝 Notas internas e preferências</h4>'+
+    '<label>Notas internas</label><textarea id="hfNotas" rows="3" placeholder="Ex: Prefere check-in tardio. Reclamou do ruído em 2024.">'+escapeHtml(h.notas_internas||"")+'</textarea>'+
+    '<label>Preferências</label><textarea id="hfPref" rows="2" placeholder="Ex: Alérgico a camarão. Gosta de café forte.">'+escapeHtml(h.preferencias||"")+'</textarea>'+
+  '</div>';
+
+  // Histórico de reservas
+  var histHtml = '<div class="hosp-f-section"><h4>🗂 Histórico de reservas ('+_hospedeReservas.length+')</h4>';
+  if(_hospedeReservas.length === 0){
+    histHtml += '<div class="empty" style="padding:14px;text-align:center;color:var(--text-soft)">Sem reservas vinculadas</div>';
+  } else {
+    histHtml += '<table class="hosp-hist"><thead><tr><th>Código</th><th>Check-in → Check-out</th><th>Apto</th><th>Pax</th><th>Canal</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>';
+    _hospedeReservas.forEach(function(r){
+      var noites = (r.checkin && r.checkout) ? Math.round((new Date(r.checkout)-new Date(r.checkin))/86400000) : 0;
+      var pax = (r.adultos||0)+"A"+(r.criancas>0?"+"+r.criancas+"C":"");
+      var totR = Number(r.total)||0;
+      var cod = r.codigo_reserva || ("#"+r.id);
+      var stCls = r.status === 'confirmada' ? 'ok' : (r.status === 'cancelada' || r.status === 'expirada' ? 'bad' : '');
+      histHtml += '<tr>'+
+        '<td><b>'+escapeHtml(cod)+'</b></td>'+
+        '<td>'+fmtDate(r.checkin)+' → '+fmtDate(r.checkout)+' ('+noites+'n)</td>'+
+        '<td>'+escapeHtml(r.apto||'—')+'</td>'+
+        '<td>'+pax+'</td>'+
+        '<td>'+escapeHtml(r.canal||'—')+'</td>'+
+        '<td>R$ '+totR.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+'</td>'+
+        '<td><span class="status-pill '+stCls+'">'+escapeHtml(r.status||'—')+'</span></td>'+
+        '<td><button class="btn-ghost btn-sm" data-rsv="'+r.id+'">Abrir</button></td>'+
+      '</tr>';
+    });
+    histHtml += '</tbody></table>';
+  }
+  histHtml += '</div>';
+
+  // Próxima estadia
+  var proxHtml = '';
+  if(h.proxima_estadia){
+    proxHtml = '<div class="hosp-f-prox">🗓 Próxima estadia: <b>'+fmtDate(h.proxima_estadia)+'</b></div>';
+  }
+
+  document.getElementById("hospFichaBody").innerHTML = '<div class="hosp-f-badges">'+hospBadges(h)+'</div>' +
+    proxHtml + kpisHtml + dadosHtml + notasHtml + histHtml;
+
+  // Wire botones histórico
+  document.querySelectorAll("#hospFichaBody [data-rsv]").forEach(function(b){
+    b.onclick = function(){
+      document.getElementById("modalHospede").classList.remove("open");
+      openFichaHospede(b.dataset.rsv);
+    };
+  });
+}
+
+async function salvarHospede(){
+  if(!_hospedeAtual) return;
+  var tagsRaw = document.getElementById("hfTags").value.trim();
+  var tags = tagsRaw ? tagsRaw.split(",").map(function(s){ return s.trim(); }).filter(function(s){ return s.length > 0; }) : [];
+  var payload = {
+    nome: document.getElementById("hfNome").value.trim(),
+    documento: document.getElementById("hfDoc").value.trim() || null,
+    email: document.getElementById("hfEmail").value.trim() || null,
+    telefone: document.getElementById("hfTel").value.trim() || null,
+    nacionalidade: document.getElementById("hfNac").value.trim() || null,
+    pais_residencia: document.getElementById("hfPais").value.trim() || null,
+    data_nascimento: document.getElementById("hfNasc").value || null,
+    tags: tags,
+    blacklist: document.getElementById("hfBl").checked,
+    notas_internas: document.getElementById("hfNotas").value.trim() || null,
+    preferencias: document.getElementById("hfPref").value.trim() || null,
+    updated_at: new Date().toISOString()
+  };
+  if(!payload.nome){ showToast("Nome obrigatório"); return; }
+  var r = await api("hospedes?id=eq."+_hospedeAtual.hospede_id, "PATCH", payload);
+  if(!r){ showToast("Erro ao salvar"); return; }
+  showToast("Hóspede salvo ✓");
+  document.getElementById("modalHospede").classList.remove("open");
+  await loadHospedesData();
+}
+
+function abrirHospedeWa(){
+  if(!_hospedeAtual || !_hospedeAtual.telefone){ showToast("Sem telefone cadastrado"); return; }
+  var tel = _hospedeAtual.telefone.replace(/\D/g, "");
+  window.open("https://wa.me/" + tel, "_blank");
+}
+
+// ═════════════════════════════════════════════════════════════════════
 // COMUNICAÇÕES · Templates WhatsApp
 // ═════════════════════════════════════════════════════════════════════
 var _comTemplates = [];
@@ -6157,6 +6434,20 @@ function init(){
   if(inpPRCam) inpPRCam.addEventListener("input", pagRsvCalcBRL);
   var mPR = document.getElementById("modalPagamentoReserva");
   if(mPR) mPR.addEventListener("click", function(e){ if(e.target === mPR) closePagRsv(); });
+
+  // ─── Hóspedes CRM ───
+  ["hospBusca","hospCategoria","hospPais","hospUltima","hospOrden"].forEach(function(id){
+    var el = document.getElementById(id);
+    if(el) el.addEventListener(id==="hospBusca" ? "input" : "change", renderHospedesTabela);
+  });
+  var btnClH = document.getElementById("btnCloseHosp");
+  if(btnClH) btnClH.addEventListener("click", function(){ document.getElementById("modalHospede").classList.remove("open"); });
+  var btnSvH = document.getElementById("btnHospSave");
+  if(btnSvH) btnSvH.addEventListener("click", salvarHospede);
+  var btnWaH = document.getElementById("btnHospWa");
+  if(btnWaH) btnWaH.addEventListener("click", abrirHospedeWa);
+  var mHosp = document.getElementById("modalHospede");
+  if(mHosp) mHosp.addEventListener("click", function(e){ if(e.target === mHosp) mHosp.classList.remove("open"); });
 
   // ─── Comunicações ───
   var comB = document.getElementById("comBusca");

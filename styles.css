@@ -2471,3 +2471,62 @@ a { color: var(--ocean); text-decoration: none; }
   .com-split { grid-template-columns: 1fr; }
   .com-side { max-height: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   v0.19.0 · Hóspedes CRM
+   ═══════════════════════════════════════════════════════════════════ */
+
+.hosp-kpis { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin: 12px 0 14px; }
+.hosp-kpi { background: var(--sand); border-radius: 10px; padding: 14px; text-align: center; color: var(--ocean); }
+.hosp-k-n { font-size: 26px; font-weight: 800; line-height: 1; }
+.hosp-k-l { font-size: 11px; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; font-weight: 600; }
+
+.hosp-filtros { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.hosp-filtros input, .hosp-filtros select {
+  padding: 8px 12px; border-radius: 6px; border: 1px solid var(--sand-dark);
+  background: var(--sand); color: var(--ocean); font-size: 13px;
+}
+.hosp-filtros input { flex: 1 1 250px; min-width: 200px; }
+.hosp-filtros select { flex: 0 1 auto; }
+
+.hosp-tabela-wrap { background: var(--sand); border-radius: 10px; overflow: hidden; }
+.hosp-tabela { width: 100%; border-collapse: collapse; color: var(--ocean); }
+.hosp-tabela th {
+  text-align: left; padding: 10px 12px; font-size: 11px;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  background: var(--sand-mid); color: var(--ocean); font-weight: 700;
+}
+.hosp-tabela td { padding: 10px 12px; border-top: 1px solid var(--sand-mid); font-size: 13px; vertical-align: top; }
+.hosp-tabela tr:hover td { background: #fff; }
+.hosp-nome { font-weight: 700; font-size: 14px; }
+.hosp-badges { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.hb { font-size: 10px; padding: 2px 7px; border-radius: 3px; font-weight: 600; }
+.hb-vip  { background: #f39c12; color: #fff; }
+.hb-fiel { background: #8e44ad; color: #fff; }
+.hb-rec  { background: #2874a6; color: #fff; }
+.hb-novo { background: #27ae60; color: #fff; }
+.hb-bl   { background: #c0392b; color: #fff; }
+.hb-bday { background: #e91e63; color: #fff; }
+.hb-tag  { background: var(--ocean); color: var(--sand); }
+.hosp-contato { font-size: 12px; color: var(--text-soft); }
+.hosp-dias-ha { font-size: 11px; color: var(--text-soft); }
+
+/* Ficha hóspede */
+.hosp-f-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
+.hosp-f-prox {
+  background: var(--sand-mid); padding: 10px 14px; border-radius: 6px;
+  margin-bottom: 14px; color: var(--ocean); font-size: 13px;
+  border-left: 4px solid var(--ocean);
+}
+.hosp-f-kpis { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-bottom: 18px; }
+.hfk { background: var(--sand); padding: 12px; border-radius: 8px; text-align: center; color: var(--ocean); }
+.hfk-n { font-size: 20px; font-weight: 800; }
+.hfk-l { font-size: 10px; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; font-weight: 600; }
+.hosp-f-section { margin-bottom: 20px; }
+.hosp-f-section h4 { font-size: 13px; color: var(--ocean); margin: 0 0 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+.hosp-hist { width: 100%; border-collapse: collapse; font-size: 12px; }
+.hosp-hist th, .hosp-hist td { padding: 8px; text-align: left; border-bottom: 1px solid var(--sand-mid); }
+.hosp-hist th { background: var(--sand-mid); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+.status-pill { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; background: var(--sand-mid); color: var(--ocean); }
+.status-pill.ok { background: #d4efdf; color: #196f3d; }
+.status-pill.bad { background: #f5b7b1; color: #922b21; }
