@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 
-console.log("NORDAPP v0.19.0 · Hóspedes CRM · 2026-11-29");
+console.log("NORDAPP v0.19.1 · Pessoal · últimos 6 pags + hist global · 2026-11-29");
 
 // ── SUPABASE (mesma BD da app atual) ──────────────────────────────────
 var SB_URL = "https://cmtbmpzklorhmgkwvcfa.supabase.co";
@@ -230,7 +230,7 @@ function updatePainelHeader(){
     document.getElementById("userPillRole").textContent = (ROLE_LABELS[currentRole] || currentRole).replace(/^[^\s]+\s/, "");
   }
   // Build stamp
-  document.getElementById("buildStamp").textContent = "NORDAPP v0.19.0 · build 2026-11-29";
+  document.getElementById("buildStamp").textContent = "NORDAPP v0.19.1 · build 2026-11-29";
 }
 
 function renderPainelGrid(){
@@ -4648,12 +4648,32 @@ async function renderPessoal(){
     var valorHtml = f.salario_base ?
       '<div class="pes-item-valor">'+fmtBRL(f.salario_base)+'<span class="lbl">salário</span></div>' :
       (ultimoPg ? '<div class="pes-item-valor">'+fmtBRL(ultimoPg.valor_total)+'<span class="lbl">último pago</span></div>' : '');
+    // Últimos 6 pagamentos (mini-tiles)
+    var ultimosHtml = '';
+    if(pags.length > 0){
+      var seis = pags.slice(0, 6);
+      ultimosHtml = '<div class="pes-ultimos"><span class="pes-ult-label">Últimos 6:</span>' +
+        seis.map(function(c){
+          var catShort = (c.categorias_dre && c.categorias_dre.nome && c.categorias_dre.nome.indexOf("Encargos") >= 0) ? 'Enc' : 'Sal';
+          return '<span class="pes-ult-chip" title="'+fmtDate(c.data_competencia)+' · '+fmtBRL(c.valor_total)+'">' +
+                   '<span class="puc-d">'+(c.data_competencia||"").slice(5,10).replace("-","/")+'</span>' +
+                   '<span class="puc-v">'+fmtBRL(c.valor_total)+'</span>' +
+                   '<span class="puc-t puc-'+catShort.toLowerCase()+'">'+catShort+'</span>' +
+                 '</span>';
+        }).join("") +
+      '</div>';
+    }
     return '<div class="pes-item" data-id="'+f.id+'">' +
-             '<div>' +
-               '<div class="pes-item-nome">'+escapeHtml(f.nome||"—")+'</div>' +
-               '<div class="pes-item-sub">'+sub+'</div>' +
+             '<div class="pes-item-main">' +
+               '<div class="pes-item-row">' +
+                 '<div>' +
+                   '<div class="pes-item-nome">'+escapeHtml(f.nome||"—")+'</div>' +
+                   '<div class="pes-item-sub">'+sub+'</div>' +
+                 '</div>' +
+                 valorHtml +
+               '</div>' +
+               ultimosHtml +
              '</div>' +
-             valorHtml +
            '</div>';
   }).join("") + '</div>';
 
@@ -4789,6 +4809,142 @@ async function deleteEmpregado(){
 async function goToPessoal(){
   showView("viewPessoal");
   await renderPessoal();
+}
+
+// ─── Histórico global de pagamentos a funcionários ───
+function openHistGlobalPes(){
+  // Popular filtro de ano
+  var emps = empregados();
+  var empIds = {};
+  emps.forEach(function(e){ empIds[e.id] = e; });
+  var pags = _allComps.filter(function(c){ return empIds[c.fornecedor_id]; });
+  var anos = {};
+  pags.forEach(function(c){ if(c.data_competencia) anos[c.data_competencia.slice(0,4)] = true; });
+  var selAno = document.getElementById("hgpAno");
+  selAno.innerHTML = '<option value="">Todos os anos</option>' +
+    Object.keys(anos).sort().reverse().map(function(a){ return '<option value="'+a+'">'+a+'</option>'; }).join("");
+  // Default: ano atual
+  var anoAtual = String(new Date().getFullYear());
+  if(anos[anoAtual]) selAno.value = anoAtual;
+  document.getElementById("hgpBusca").value = "";
+  document.getElementById("hgpMes").value = "";
+  document.getElementById("hgpTipo").value = "";
+  renderHistGlobalPes();
+  document.getElementById("modalHistGlobalPes").classList.add("open");
+}
+
+function renderHistGlobalPes(){
+  var emps = empregados();
+  var empMap = {};
+  emps.forEach(function(e){ empMap[e.id] = e; });
+  var busca = (document.getElementById("hgpBusca").value||"").toLowerCase().trim();
+  var ano = document.getElementById("hgpAno").value;
+  var mes = document.getElementById("hgpMes").value;
+  var tipo = document.getElementById("hgpTipo").value;
+
+  var pags = _allComps.filter(function(c){ return empMap[c.fornecedor_id]; });
+  pags = pags.filter(function(c){
+    if(ano && c.data_competencia && c.data_competencia.slice(0,4) !== ano) return false;
+    if(mes && c.data_competencia && c.data_competencia.slice(5,7) !== mes) return false;
+    if(tipo){
+      var cat = c.categorias_dre ? (c.categorias_dre.nome||"") : "";
+      var isEnc = cat.toLowerCase().indexOf("encargo") >= 0;
+      if(tipo === 'encargos' && !isEnc) return false;
+      if(tipo === 'salario' && isEnc) return false;
+    }
+    if(busca){
+      var nm = (empMap[c.fornecedor_id].nome || "").toLowerCase();
+      if(nm.indexOf(busca) < 0) return false;
+    }
+    return true;
+  });
+  pags.sort(function(a,b){ return (b.data_competencia||"").localeCompare(a.data_competencia||""); });
+
+  var total = pags.reduce(function(s,c){ return s + (Number(c.valor_total)||0); }, 0);
+  var totalSal = 0, totalEnc = 0;
+  pags.forEach(function(c){
+    var cat = c.categorias_dre ? (c.categorias_dre.nome||"") : "";
+    if(cat.toLowerCase().indexOf("encargo") >= 0) totalEnc += Number(c.valor_total)||0;
+    else totalSal += Number(c.valor_total)||0;
+  });
+
+  document.getElementById("hgpKpis").innerHTML =
+    '<div class="ing-kpi"><div class="ing-kpi-label">Qtd movimentos</div><div class="ing-kpi-value">'+pags.length+'</div></div>' +
+    '<div class="ing-kpi"><div class="ing-kpi-label">Total</div><div class="ing-kpi-value">'+fmtBRL(total)+'</div></div>' +
+    '<div class="ing-kpi"><div class="ing-kpi-label">Salários</div><div class="ing-kpi-value">'+fmtBRL(totalSal)+'</div></div>' +
+    '<div class="ing-kpi"><div class="ing-kpi-label">Encargos</div><div class="ing-kpi-value">'+fmtBRL(totalEnc)+'</div></div>';
+
+  var body = document.getElementById("hgpBody");
+  if(pags.length === 0){
+    body.innerHTML = '<div class="empty" style="padding:20px;text-align:center;color:var(--text-soft)">Nenhum pagamento com estes filtros</div>';
+    return;
+  }
+  var html = '<div class="ing-table"><div class="ing-table-row header"><div>Data</div><div>Funcionário</div><div>Tipo</div><div>Estado</div><div>Valor</div></div>';
+  pags.slice(0, 500).forEach(function(c){
+    var emp = empMap[c.fornecedor_id];
+    var cat = c.categorias_dre ? (c.categorias_dre.nome||"—") : "—";
+    var tipoTxt = cat.toLowerCase().indexOf("encargo") >= 0 ? '🧾 Encargos' : '💵 Salário';
+    var estTxt = c.estado === 'pago' ? '<span class="status-pill ok">pago</span>' : (c.estado === 'pendente' ? '<span class="status-pill">pendente</span>' : '<span class="status-pill">'+escapeHtml(c.estado||"")+'</span>');
+    html += '<div class="ing-table-row" data-hgp-comp="'+c.id+'">' +
+      '<div>'+fmtDate(c.data_competencia)+'</div>' +
+      '<div>'+escapeHtml(emp.nome||"—")+'</div>' +
+      '<div>'+tipoTxt+'</div>' +
+      '<div>'+estTxt+'</div>' +
+      '<div><b>'+fmtMoney(c.valor_total)+'</b></div>' +
+    '</div>';
+  });
+  html += '</div>';
+  if(pags.length > 500) html += '<div class="empty" style="padding:10px;text-align:center;color:var(--text-soft)">Mostrando os 500 mais recentes</div>';
+  body.innerHTML = html;
+  body.querySelectorAll("[data-hgp-comp]").forEach(function(r){
+    r.addEventListener("click", function(){
+      document.getElementById("modalHistGlobalPes").classList.remove("open");
+      openCompModal(r.dataset.hgpComp);
+    });
+  });
+}
+
+function exportHistGlobalPes(){
+  if(typeof XLSX === 'undefined'){ showToast("Biblioteca XLSX não carregada"); return; }
+  var emps = empregados();
+  var empMap = {}; emps.forEach(function(e){ empMap[e.id] = e; });
+  var busca = (document.getElementById("hgpBusca").value||"").toLowerCase().trim();
+  var ano = document.getElementById("hgpAno").value;
+  var mes = document.getElementById("hgpMes").value;
+  var tipo = document.getElementById("hgpTipo").value;
+  var pags = _allComps.filter(function(c){ return empMap[c.fornecedor_id]; });
+  pags = pags.filter(function(c){
+    if(ano && c.data_competencia && c.data_competencia.slice(0,4) !== ano) return false;
+    if(mes && c.data_competencia && c.data_competencia.slice(5,7) !== mes) return false;
+    var cat = c.categorias_dre ? (c.categorias_dre.nome||"") : "";
+    var isEnc = cat.toLowerCase().indexOf("encargo") >= 0;
+    if(tipo === 'encargos' && !isEnc) return false;
+    if(tipo === 'salario' && isEnc) return false;
+    if(busca && (empMap[c.fornecedor_id].nome||"").toLowerCase().indexOf(busca) < 0) return false;
+    return true;
+  });
+  pags.sort(function(a,b){ return (b.data_competencia||"").localeCompare(a.data_competencia||""); });
+  var rows = pags.map(function(c){
+    var emp = empMap[c.fornecedor_id];
+    var cat = c.categorias_dre ? (c.categorias_dre.nome||"") : "";
+    return {
+      Data: c.data_competencia || "",
+      Funcionario: emp.nome || "",
+      CPF: emp.cnpj_cpf || "",
+      Cargo: emp.cargo || "",
+      Tipo: cat.toLowerCase().indexOf("encargo") >= 0 ? "Encargos" : "Salário",
+      Categoria: cat,
+      Estado: c.estado || "",
+      Valor: Number(c.valor_total)||0,
+      Observacoes: c.observacoes || ""
+    };
+  });
+  var ws = XLSX.utils.json_to_sheet(rows);
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Pagamentos");
+  var fname = "pagamentos_funcionarios_" + new Date().toISOString().slice(0,10) + ".xlsx";
+  XLSX.writeFile(wb, fname);
+  showToast("Excel exportado ✓");
 }
 
 // ═════════════════════════════════════════════════════════════════════
@@ -6539,6 +6695,18 @@ function init(){
   });
   var pesSearch = document.getElementById("pesSearch");
   if(pesSearch) pesSearch.addEventListener("input", renderPessoal);
+  var btnHGP = document.getElementById("btnHistGlobalPes");
+  if(btnHGP) btnHGP.addEventListener("click", openHistGlobalPes);
+  var btnClHGP = document.getElementById("btnCloseHGP");
+  if(btnClHGP) btnClHGP.addEventListener("click", function(){ document.getElementById("modalHistGlobalPes").classList.remove("open"); });
+  var mHGP = document.getElementById("modalHistGlobalPes");
+  if(mHGP) mHGP.addEventListener("click", function(e){ if(e.target === mHGP) mHGP.classList.remove("open"); });
+  ["hgpBusca","hgpAno","hgpMes","hgpTipo"].forEach(function(id){
+    var el = document.getElementById(id);
+    if(el) el.addEventListener(id==="hgpBusca" ? "input" : "change", renderHistGlobalPes);
+  });
+  var hgpExp = document.getElementById("hgpExport");
+  if(hgpExp) hgpExp.addEventListener("click", exportHistGlobalPes);
 
   // ─── Conciliação bancária ───
   var btnUp = document.getElementById("btnUploadExtrato");

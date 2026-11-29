@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script>if(typeof pdfjsLib !== 'undefined') pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';</script>
-<link rel="stylesheet" href="styles.css?v=0.19.0">
+<link rel="stylesheet" href="styles.css?v=0.19.1">
 </head>
 <body>
 
@@ -1237,6 +1237,7 @@
 
     <div class="module-actions">
       <button class="btn-primary" id="btnNovoEmpregado">+ Novo funcionário</button>
+      <button class="btn-ghost" id="btnHistGlobalPes">📊 Histórico global de pagamentos</button>
     </div>
 
     <div class="filter-row">
@@ -1245,6 +1246,37 @@
 
     <div id="pesKpis" class="ing-kpis"></div>
     <div id="pesBody"><div class="loading">Carregando...</div></div>
+  </div>
+</div>
+
+<!-- Modal Histórico global de pagamentos a funcionários -->
+<div class="overlay" id="modalHistGlobalPes">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <span class="modal-title">📊 Histórico global de pagamentos</span>
+      <button class="btn-x" id="btnCloseHGP">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="hgp-filtros">
+        <input type="text" id="hgpBusca" placeholder="🔍 Nome do funcionário...">
+        <select id="hgpAno"><option value="">Todos os anos</option></select>
+        <select id="hgpMes">
+          <option value="">Todos os meses</option>
+          <option value="01">Janeiro</option><option value="02">Fevereiro</option><option value="03">Março</option>
+          <option value="04">Abril</option><option value="05">Maio</option><option value="06">Junho</option>
+          <option value="07">Julho</option><option value="08">Agosto</option><option value="09">Setembro</option>
+          <option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option>
+        </select>
+        <select id="hgpTipo">
+          <option value="">Todos os tipos</option>
+          <option value="salario">Salário</option>
+          <option value="encargos">Encargos</option>
+        </select>
+        <button class="btn-ghost" id="hgpExport">⬇ Excel</button>
+      </div>
+      <div id="hgpKpis" class="ing-kpis" style="margin:12px 0"></div>
+      <div id="hgpBody"><div class="loading">Carregando...</div></div>
+    </div>
   </div>
 </div>
 
@@ -1831,6 +1863,6 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=0.19.0"></script>
+<script src="app.js?v=0.19.1"></script>
 </body>
 </html>

@@ -2530,3 +2530,39 @@ a { color: var(--ocean); text-decoration: none; }
 .status-pill { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; background: var(--sand-mid); color: var(--ocean); }
 .status-pill.ok { background: #d4efdf; color: #196f3d; }
 .status-pill.bad { background: #f5b7b1; color: #922b21; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   v0.19.1 · Pessoal · Últimos 6 pagamentos + Histórico global
+   ═══════════════════════════════════════════════════════════════════ */
+
+.pes-item-main { flex: 1 1 auto; width: 100%; }
+.pes-item-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.pes-ultimos {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px dashed var(--sand-mid);
+  align-items: center;
+}
+.pes-ult-label {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-soft); font-weight: 600; margin-right: 4px;
+}
+.pes-ult-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: #fff; border: 1px solid var(--sand-mid);
+  border-radius: 4px; padding: 2px 6px; font-size: 11px;
+  color: var(--ocean);
+}
+.puc-d { font-family: monospace; color: var(--text-soft); }
+.puc-v { font-weight: 700; }
+.puc-t { font-size: 9px; padding: 1px 4px; border-radius: 2px; font-weight: 700; }
+.puc-sal { background: #d4efdf; color: #196f3d; }
+.puc-enc { background: #fdebd0; color: #9a6b0e; }
+
+/* Histórico global modal */
+.hgp-filtros { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.hgp-filtros input, .hgp-filtros select {
+  padding: 8px 10px; border-radius: 6px; border: 1px solid var(--sand-dark);
+  background: #fff; color: var(--ocean); font-size: 13px;
+}
+.hgp-filtros input { flex: 1 1 200px; min-width: 180px; }
