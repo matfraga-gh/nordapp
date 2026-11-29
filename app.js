@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 
-console.log("NORDAPP v0.19.1 · Pessoal · últimos 6 pags + hist global · 2026-11-29");
+console.log("NORDAPP v0.19.2 · Pessoal · cruce comprobantes + extratos · 2026-11-29");
 
 // ── SUPABASE (mesma BD da app atual) ──────────────────────────────────
 var SB_URL = "https://cmtbmpzklorhmgkwvcfa.supabase.co";
@@ -230,7 +230,7 @@ function updatePainelHeader(){
     document.getElementById("userPillRole").textContent = (ROLE_LABELS[currentRole] || currentRole).replace(/^[^\s]+\s/, "");
   }
   // Build stamp
-  document.getElementById("buildStamp").textContent = "NORDAPP v0.19.1 · build 2026-11-29";
+  document.getElementById("buildStamp").textContent = "NORDAPP v0.19.2 · build 2026-11-29";
 }
 
 function renderPainelGrid(){
@@ -4597,9 +4597,75 @@ function pagamentosDoEmpregado(fornecedor_id){
   }).sort(function(a,b){ return (b.data_competencia||"").localeCompare(a.data_competencia||""); });
 }
 
+// Normalizar strings para match (remover acentos, lowercase)
+function normStr(s){
+  return (s||"").toString().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\s+/g," ").trim();
+}
+
+// Retorna movimentos bancários que parecem corresponder a este funcionário
+// Match por: nome (primeiro nome + algum sobrenome), chave_pix, CPF
+function movimentosDoEmpregado(emp){
+  if(!emp || !Array.isArray(_allMovs)) return [];
+  var nomeNorm = normStr(emp.nome);
+  var partesNome = nomeNorm.split(" ").filter(function(w){ return w.length >= 3; });
+  var pixNorm = normStr(emp.chave_pix);
+  var cpfSoLetras = (emp.cnpj_cpf||"").replace(/\D/g, "");
+  return _allMovs.filter(function(m){
+    if(m.valor >= 0) return false;  // só saídas
+    var desc = normStr(m.descricao);
+    if(!desc) return false;
+    // Match por chave Pix
+    if(pixNorm && pixNorm.length >= 5 && desc.indexOf(pixNorm) >= 0) return true;
+    // Match por CPF (só dígitos no texto da descrição)
+    if(cpfSoLetras && cpfSoLetras.length >= 11){
+      var descDigits = (m.descricao||"").replace(/\D/g, "");
+      if(descDigits.indexOf(cpfSoLetras) >= 0) return true;
+    }
+    // Match por nome: precisa pelo menos 2 partes (primeiro nome + sobrenome)
+    if(partesNome.length >= 2){
+      var matches = partesNome.filter(function(p){ return desc.indexOf(p) >= 0; });
+      if(matches.length >= 2) return true;
+    } else if(partesNome.length === 1 && partesNome[0].length >= 5){
+      if(desc.indexOf(partesNome[0]) >= 0) return true;
+    }
+    return false;
+  });
+}
+
+// Combina pagamentos (comprobantes) + movimentos bancários não conciliados a esses comprobantes
+function pagamentosCombinados(empId){
+  var comps = pagamentosDoEmpregado(empId);
+  var emp = _allFornecedores.find(function(x){ return String(x.id) === String(empId); });
+  var movs = movimentosDoEmpregado(emp);
+  // Movimentos já ligados a comprobantes deste emp são duplicados: filtra
+  var compIds = {};
+  comps.forEach(function(c){ compIds[c.id] = true; });
+  var movsExtras = movs.filter(function(m){ return !m.comprobante_id || !compIds[m.comprobante_id]; });
+  // Normalizar movs como "pagamentos virtuais"
+  var movsAsPag = movsExtras.map(function(m){
+    return {
+      _origem: 'extrato',
+      id: 'mov_'+m.id,
+      mov_id: m.id,
+      data_competencia: m.data,
+      valor_total: Math.abs(Number(m.valor)||0),
+      estado: m.conciliado ? 'pago' : 'extrato',
+      categorias_dre: { nome: m.tipo || 'Extrato bancário' },
+      fornecedor_id: empId,
+      observacoes: m.descricao,
+      conta: m.conta
+    };
+  });
+  comps.forEach(function(c){ c._origem = 'comprobante'; });
+  var todos = comps.concat(movsAsPag);
+  todos.sort(function(a,b){ return (b.data_competencia||"").localeCompare(a.data_competencia||""); });
+  return todos;
+}
+
 async function renderPessoal(){
   if(_allFornecedores.length === 0) await loadFornecedores();
   if(_allComps.length === 0) await loadComprobantes();
+  if(_allMovs.length === 0) await loadMovimentos();
 
   var search = (document.getElementById("pesSearch").value || "").toLowerCase().trim();
   var list = empregados();
@@ -4621,7 +4687,7 @@ async function renderPessoal(){
   var fimMes = new Date(hoje.getFullYear(), hoje.getMonth()+1, 0).toISOString().slice(0,10);
   var pagosMes = 0;
   list.forEach(function(f){
-    pagamentosDoEmpregado(f.id).forEach(function(c){
+    pagamentosCombinados(f.id).forEach(function(c){
       if(c.data_competencia >= iniMes && c.data_competencia <= fimMes){
         pagosMes += Number(c.valor_total) || 0;
       }
@@ -4641,7 +4707,7 @@ async function renderPessoal(){
   }
 
   el.innerHTML = '<div class="pes-list">' + list.map(function(f){
-    var pags = pagamentosDoEmpregado(f.id);
+    var pags = pagamentosCombinados(f.id);
     var ultimoPg = pags[0];
     var sub = (f.cargo || "Sem cargo") +
               (f.chave_pix ? ' <span class="pix">pix</span>' : '');
@@ -4654,11 +4720,14 @@ async function renderPessoal(){
       var seis = pags.slice(0, 6);
       ultimosHtml = '<div class="pes-ultimos"><span class="pes-ult-label">Últimos 6:</span>' +
         seis.map(function(c){
-          var catShort = (c.categorias_dre && c.categorias_dre.nome && c.categorias_dre.nome.indexOf("Encargos") >= 0) ? 'Enc' : 'Sal';
-          return '<span class="pes-ult-chip" title="'+fmtDate(c.data_competencia)+' · '+fmtBRL(c.valor_total)+'">' +
+          var catShort = 'Sal', clsTag = 'sal';
+          if(c._origem === 'extrato'){ catShort = 'Ext'; clsTag = 'ext'; }
+          else if(c.categorias_dre && c.categorias_dre.nome && c.categorias_dre.nome.indexOf("Encargos") >= 0){ catShort = 'Enc'; clsTag = 'enc'; }
+          var origemTxt = c._origem === 'extrato' ? ' · do extrato bancário' : '';
+          return '<span class="pes-ult-chip" title="'+fmtDate(c.data_competencia)+' · '+fmtBRL(c.valor_total)+origemTxt+'">' +
                    '<span class="puc-d">'+(c.data_competencia||"").slice(5,10).replace("-","/")+'</span>' +
                    '<span class="puc-v">'+fmtBRL(c.valor_total)+'</span>' +
-                   '<span class="puc-t puc-'+catShort.toLowerCase()+'">'+catShort+'</span>' +
+                   '<span class="puc-t puc-'+clsTag+'">'+catShort+'</span>' +
                  '</span>';
         }).join("") +
       '</div>';
@@ -4725,7 +4794,7 @@ function switchEmpTab(tab){
 }
 
 function renderEmpHistorico(empId){
-  var pags = pagamentosDoEmpregado(empId);
+  var pags = pagamentosCombinados(empId);
   var total = 0; pags.forEach(function(c){ total += Number(c.valor_total)||0; });
   var qtd12m = 0, total12m = 0;
   var cutoff = new Date();
@@ -4746,18 +4815,31 @@ function renderEmpHistorico(empId){
     return;
   }
   var html = '<div class="ing-table"><div class="ing-table-title">Movimentos</div>' +
-    '<div class="ing-table-row header"><div>Data · Categoria</div><div></div><div></div><div>R$</div><div></div></div>';
-  pags.slice(0, 100).forEach(function(c){
-    var cat = c.categorias_dre ? c.categorias_dre.nome : "—";
-    var catShort = cat.indexOf("Encargos") >= 0 ? "Encargos" : "Salário";
-    html += '<div class="ing-table-row" data-emp-comp="'+c.id+'">' +
-      '<div>'+fmtDate(c.data_competencia)+' · '+catShort+'</div><div></div><div></div><div>'+fmtMoney(c.valor_total)+'</div><div></div>' +
+    '<div class="ing-table-row header"><div>Data · Tipo</div><div>Origem</div><div></div><div>R$</div><div></div></div>';
+  pags.slice(0, 200).forEach(function(c){
+    var tipoTxt, origemTxt, dataAttr;
+    if(c._origem === 'extrato'){
+      tipoTxt = '📥 ' + (c.observacoes || 'Extrato');
+      origemTxt = '<span class="orig-pill orig-ext">extrato · '+escapeHtml(c.conta||'')+'</span>';
+      dataAttr = 'data-emp-mov="'+c.mov_id+'"';
+    } else {
+      var cat = c.categorias_dre ? c.categorias_dre.nome : "—";
+      var catShort = cat.indexOf("Encargos") >= 0 ? "Encargos" : "Salário";
+      tipoTxt = '📄 ' + catShort;
+      origemTxt = '<span class="orig-pill orig-comp">comprobante</span>';
+      dataAttr = 'data-emp-comp="'+c.id+'"';
+    }
+    html += '<div class="ing-table-row" '+dataAttr+'>' +
+      '<div>'+fmtDate(c.data_competencia)+' · '+tipoTxt+'</div><div>'+origemTxt+'</div><div></div><div>'+fmtMoney(c.valor_total)+'</div><div></div>' +
     '</div>';
   });
   html += '</div>';
   listEl.innerHTML = html;
   listEl.querySelectorAll("[data-emp-comp]").forEach(function(r){
     r.addEventListener("click", function(){ closeEmpModal(); openCompModal(r.dataset.empComp); });
+  });
+  listEl.querySelectorAll("[data-emp-mov]").forEach(function(r){
+    r.addEventListener("click", function(){ closeEmpModal(); goToConciliacao(); });
   });
 }
 
@@ -4812,14 +4894,17 @@ async function goToPessoal(){
 }
 
 // ─── Histórico global de pagamentos a funcionários ───
-function openHistGlobalPes(){
+async function openHistGlobalPes(){
+  if(_allMovs.length === 0) await loadMovimentos();
   // Popular filtro de ano
   var emps = empregados();
-  var empIds = {};
-  emps.forEach(function(e){ empIds[e.id] = e; });
-  var pags = _allComps.filter(function(c){ return empIds[c.fornecedor_id]; });
+  var todos = [];
+  emps.forEach(function(e){
+    pagamentosCombinados(e.id).forEach(function(p){ p._empId = e.id; todos.push(p); });
+  });
+  _hgpAllPags = todos;
   var anos = {};
-  pags.forEach(function(c){ if(c.data_competencia) anos[c.data_competencia.slice(0,4)] = true; });
+  todos.forEach(function(c){ if(c.data_competencia) anos[c.data_competencia.slice(0,4)] = true; });
   var selAno = document.getElementById("hgpAno");
   selAno.innerHTML = '<option value="">Todos os anos</option>' +
     Object.keys(anos).sort().reverse().map(function(a){ return '<option value="'+a+'">'+a+'</option>'; }).join("");
@@ -4833,63 +4918,75 @@ function openHistGlobalPes(){
   document.getElementById("modalHistGlobalPes").classList.add("open");
 }
 
-function renderHistGlobalPes(){
-  var emps = empregados();
+var _hgpAllPags = [];
+
+function _hgpTipoDe(c){
+  if(c._origem === 'extrato') return 'extrato';
+  var cat = c.categorias_dre ? (c.categorias_dre.nome||"") : "";
+  return cat.toLowerCase().indexOf("encargo") >= 0 ? 'encargos' : 'salario';
+}
+
+function _hgpFiltered(){
   var empMap = {};
-  emps.forEach(function(e){ empMap[e.id] = e; });
+  empregados().forEach(function(e){ empMap[e.id] = e; });
   var busca = (document.getElementById("hgpBusca").value||"").toLowerCase().trim();
   var ano = document.getElementById("hgpAno").value;
   var mes = document.getElementById("hgpMes").value;
   var tipo = document.getElementById("hgpTipo").value;
-
-  var pags = _allComps.filter(function(c){ return empMap[c.fornecedor_id]; });
-  pags = pags.filter(function(c){
+  var pags = (_hgpAllPags||[]).filter(function(c){
     if(ano && c.data_competencia && c.data_competencia.slice(0,4) !== ano) return false;
     if(mes && c.data_competencia && c.data_competencia.slice(5,7) !== mes) return false;
-    if(tipo){
-      var cat = c.categorias_dre ? (c.categorias_dre.nome||"") : "";
-      var isEnc = cat.toLowerCase().indexOf("encargo") >= 0;
-      if(tipo === 'encargos' && !isEnc) return false;
-      if(tipo === 'salario' && isEnc) return false;
-    }
+    if(tipo && _hgpTipoDe(c) !== tipo) return false;
     if(busca){
-      var nm = (empMap[c.fornecedor_id].nome || "").toLowerCase();
-      if(nm.indexOf(busca) < 0) return false;
+      var emp = empMap[c._empId || c.fornecedor_id];
+      if(!emp) return false;
+      if((emp.nome||"").toLowerCase().indexOf(busca) < 0) return false;
     }
     return true;
   });
   pags.sort(function(a,b){ return (b.data_competencia||"").localeCompare(a.data_competencia||""); });
+  return { pags: pags, empMap: empMap };
+}
 
-  var total = pags.reduce(function(s,c){ return s + (Number(c.valor_total)||0); }, 0);
-  var totalSal = 0, totalEnc = 0;
+function renderHistGlobalPes(){
+  var fl = _hgpFiltered();
+  var pags = fl.pags, empMap = fl.empMap;
+
+  var total = 0, totalSal = 0, totalEnc = 0, totalExt = 0;
   pags.forEach(function(c){
-    var cat = c.categorias_dre ? (c.categorias_dre.nome||"") : "";
-    if(cat.toLowerCase().indexOf("encargo") >= 0) totalEnc += Number(c.valor_total)||0;
-    else totalSal += Number(c.valor_total)||0;
+    var v = Number(c.valor_total)||0; total += v;
+    var t = _hgpTipoDe(c);
+    if(t === 'encargos') totalEnc += v;
+    else if(t === 'extrato') totalExt += v;
+    else totalSal += v;
   });
 
   document.getElementById("hgpKpis").innerHTML =
     '<div class="ing-kpi"><div class="ing-kpi-label">Qtd movimentos</div><div class="ing-kpi-value">'+pags.length+'</div></div>' +
     '<div class="ing-kpi"><div class="ing-kpi-label">Total</div><div class="ing-kpi-value">'+fmtBRL(total)+'</div></div>' +
     '<div class="ing-kpi"><div class="ing-kpi-label">Salários</div><div class="ing-kpi-value">'+fmtBRL(totalSal)+'</div></div>' +
-    '<div class="ing-kpi"><div class="ing-kpi-label">Encargos</div><div class="ing-kpi-value">'+fmtBRL(totalEnc)+'</div></div>';
+    '<div class="ing-kpi"><div class="ing-kpi-label">Encargos</div><div class="ing-kpi-value">'+fmtBRL(totalEnc)+'</div></div>' +
+    '<div class="ing-kpi"><div class="ing-kpi-label">Só extrato</div><div class="ing-kpi-value">'+fmtBRL(totalExt)+'</div></div>';
 
   var body = document.getElementById("hgpBody");
   if(pags.length === 0){
     body.innerHTML = '<div class="empty" style="padding:20px;text-align:center;color:var(--text-soft)">Nenhum pagamento com estes filtros</div>';
     return;
   }
-  var html = '<div class="ing-table"><div class="ing-table-row header"><div>Data</div><div>Funcionário</div><div>Tipo</div><div>Estado</div><div>Valor</div></div>';
+  var html = '<div class="ing-table"><div class="ing-table-row header"><div>Data</div><div>Funcionário</div><div>Tipo</div><div>Origem</div><div>Valor</div></div>';
   pags.slice(0, 500).forEach(function(c){
-    var emp = empMap[c.fornecedor_id];
-    var cat = c.categorias_dre ? (c.categorias_dre.nome||"—") : "—";
-    var tipoTxt = cat.toLowerCase().indexOf("encargo") >= 0 ? '🧾 Encargos' : '💵 Salário';
-    var estTxt = c.estado === 'pago' ? '<span class="status-pill ok">pago</span>' : (c.estado === 'pendente' ? '<span class="status-pill">pendente</span>' : '<span class="status-pill">'+escapeHtml(c.estado||"")+'</span>');
-    html += '<div class="ing-table-row" data-hgp-comp="'+c.id+'">' +
+    var emp = empMap[c._empId || c.fornecedor_id];
+    var t = _hgpTipoDe(c);
+    var tipoTxt = t === 'encargos' ? '🧾 Encargos' : (t === 'extrato' ? '📥 Extrato' : '💵 Salário');
+    var origemTxt = c._origem === 'extrato'
+      ? '<span class="orig-pill orig-ext">extrato · '+escapeHtml(c.conta||'')+'</span>'
+      : '<span class="orig-pill orig-comp">comprobante</span>';
+    var dataAttr = c._origem === 'extrato' ? 'data-hgp-mov="'+c.mov_id+'"' : 'data-hgp-comp="'+c.id+'"';
+    html += '<div class="ing-table-row" '+dataAttr+'>' +
       '<div>'+fmtDate(c.data_competencia)+'</div>' +
-      '<div>'+escapeHtml(emp.nome||"—")+'</div>' +
+      '<div>'+escapeHtml(emp ? emp.nome||"—" : "—")+'</div>' +
       '<div>'+tipoTxt+'</div>' +
-      '<div>'+estTxt+'</div>' +
+      '<div>'+origemTxt+'</div>' +
       '<div><b>'+fmtMoney(c.valor_total)+'</b></div>' +
     '</div>';
   });
@@ -4902,38 +4999,29 @@ function renderHistGlobalPes(){
       openCompModal(r.dataset.hgpComp);
     });
   });
+  body.querySelectorAll("[data-hgp-mov]").forEach(function(r){
+    r.addEventListener("click", function(){
+      document.getElementById("modalHistGlobalPes").classList.remove("open");
+      goToConciliacao();
+    });
+  });
 }
 
 function exportHistGlobalPes(){
   if(typeof XLSX === 'undefined'){ showToast("Biblioteca XLSX não carregada"); return; }
-  var emps = empregados();
-  var empMap = {}; emps.forEach(function(e){ empMap[e.id] = e; });
-  var busca = (document.getElementById("hgpBusca").value||"").toLowerCase().trim();
-  var ano = document.getElementById("hgpAno").value;
-  var mes = document.getElementById("hgpMes").value;
-  var tipo = document.getElementById("hgpTipo").value;
-  var pags = _allComps.filter(function(c){ return empMap[c.fornecedor_id]; });
-  pags = pags.filter(function(c){
-    if(ano && c.data_competencia && c.data_competencia.slice(0,4) !== ano) return false;
-    if(mes && c.data_competencia && c.data_competencia.slice(5,7) !== mes) return false;
-    var cat = c.categorias_dre ? (c.categorias_dre.nome||"") : "";
-    var isEnc = cat.toLowerCase().indexOf("encargo") >= 0;
-    if(tipo === 'encargos' && !isEnc) return false;
-    if(tipo === 'salario' && isEnc) return false;
-    if(busca && (empMap[c.fornecedor_id].nome||"").toLowerCase().indexOf(busca) < 0) return false;
-    return true;
-  });
-  pags.sort(function(a,b){ return (b.data_competencia||"").localeCompare(a.data_competencia||""); });
+  var fl = _hgpFiltered();
+  var pags = fl.pags, empMap = fl.empMap;
   var rows = pags.map(function(c){
-    var emp = empMap[c.fornecedor_id];
-    var cat = c.categorias_dre ? (c.categorias_dre.nome||"") : "";
+    var emp = empMap[c._empId || c.fornecedor_id] || {};
+    var t = _hgpTipoDe(c);
     return {
       Data: c.data_competencia || "",
       Funcionario: emp.nome || "",
       CPF: emp.cnpj_cpf || "",
       Cargo: emp.cargo || "",
-      Tipo: cat.toLowerCase().indexOf("encargo") >= 0 ? "Encargos" : "Salário",
-      Categoria: cat,
+      Tipo: t === 'encargos' ? "Encargos" : (t === 'extrato' ? "Extrato" : "Salário"),
+      Origem: c._origem === 'extrato' ? ("Extrato " + (c.conta||"")) : "Comprobante",
+      Categoria: c.categorias_dre ? (c.categorias_dre.nome||"") : "",
       Estado: c.estado || "",
       Valor: Number(c.valor_total)||0,
       Observacoes: c.observacoes || ""

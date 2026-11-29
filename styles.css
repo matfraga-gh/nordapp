@@ -2566,3 +2566,9 @@ a { color: var(--ocean); text-decoration: none; }
   background: #fff; color: var(--ocean); font-size: 13px;
 }
 .hgp-filtros input { flex: 1 1 200px; min-width: 180px; }
+
+/* v0.19.2 · Pessoal · cruce comprobantes + extratos */
+.puc-ext { background: #d6eaf8; color: #21618c; }
+.orig-pill { font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 600; letter-spacing: 0.3px; text-transform: uppercase; }
+.orig-pill.orig-comp { background: #e8daef; color: #6c3483; }
+.orig-pill.orig-ext  { background: #d6eaf8; color: #21618c; }
