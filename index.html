@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script>if(typeof pdfjsLib !== 'undefined') pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';</script>
-<link rel="stylesheet" href="styles.css?v=0.17.5">
+<link rel="stylesheet" href="styles.css?v=0.18.0">
 </head>
 <body>
 
@@ -815,6 +815,106 @@
 </div>
 
 <!-- ══ MÓDULO CALENDÁRIO DE DISPONIBILIDADE ════════════════════════════ -->
+<!-- ══ COMUNICAÇÕES · TEMPLATES WHATSAPP ═══════════════════════════════ -->
+<div id="viewComunicacoes" class="view">
+  <div class="content">
+    <div class="module-header">
+      <button class="btn-back" data-nav="hubVendas">← Vendas</button>
+      <div class="module-title-block">
+        <div class="module-title">💬 Comunicações</div>
+        <div class="module-subtitle">Templates WhatsApp · copiar e enviar</div>
+      </div>
+    </div>
+
+    <div class="com-layout">
+      <!-- Coluna esquerda: lista de templates + filtros -->
+      <div class="com-side">
+        <div class="com-filtros">
+          <input type="text" id="comBusca" placeholder="🔍 Buscar template...">
+          <select id="comCategoria">
+            <option value="">Todas as categorias</option>
+            <option value="reserva">Reserva</option>
+            <option value="pagamento">Pagamento</option>
+            <option value="pre_arrival">Pré-chegada</option>
+            <option value="pos_stay">Pós-estadia</option>
+            <option value="outro">Outros</option>
+          </select>
+        </div>
+        <div class="com-lista" id="comLista"><div class="loading">Carregando...</div></div>
+        <button class="btn-ghost com-novo" id="btnComNovo">＋ Novo template</button>
+      </div>
+
+      <!-- Coluna direita: editor + preview -->
+      <div class="com-main">
+        <div id="comVazio" class="com-vazio">
+          <div style="font-size:48px;opacity:0.3">💬</div>
+          <p>Selecione um template para visualizar e usar</p>
+        </div>
+
+        <div id="comEditor" style="display:none">
+          <div class="com-header">
+            <div>
+              <input type="text" id="comNome" placeholder="Nome do template" class="com-input-title">
+              <div class="com-meta">
+                <input type="text" id="comChave" placeholder="chave_tecnica" class="com-input-small">
+                <select id="comCat" class="com-input-small">
+                  <option value="reserva">Reserva</option>
+                  <option value="pagamento">Pagamento</option>
+                  <option value="pre_arrival">Pré-chegada</option>
+                  <option value="pos_stay">Pós-estadia</option>
+                  <option value="outro">Outros</option>
+                </select>
+              </div>
+            </div>
+            <div class="com-header-acts">
+              <button class="btn-ghost btn-sm" id="btnComDel">🗑 Excluir</button>
+              <button class="btn-primary btn-sm" id="btnComSave">💾 Salvar</button>
+            </div>
+          </div>
+
+          <!-- Seletor de reserva para preview -->
+          <div class="com-reserva-sel">
+            <label>Reserva para preview</label>
+            <select id="comReservaSel"><option value="">— preview com dados fictícios —</option></select>
+          </div>
+
+          <div class="com-split">
+            <div class="com-edit-pane">
+              <label>Corpo do template</label>
+              <div class="com-vars">
+                <span class="com-var-label">Variáveis:</span>
+                <button class="com-var" data-var="{{nome}}">nome</button>
+                <button class="com-var" data-var="{{codigo}}">codigo</button>
+                <button class="com-var" data-var="{{checkin}}">checkin</button>
+                <button class="com-var" data-var="{{checkout}}">checkout</button>
+                <button class="com-var" data-var="{{noites}}">noites</button>
+                <button class="com-var" data-var="{{pax}}">pax</button>
+                <button class="com-var" data-var="{{apto}}">apto</button>
+                <button class="com-var" data-var="{{total}}">total</button>
+                <button class="com-var" data-var="{{antecipo}}">antecipo</button>
+                <button class="com-var" data-var="{{saldo}}">saldo</button>
+                <button class="com-var" data-var="{{pix_chave}}">pix_chave</button>
+                <button class="com-var" data-var="{{pix_banco}}">pix_banco</button>
+                <button class="com-var" data-var="{{link_rsv}}">link_rsv</button>
+              </div>
+              <textarea id="comCorpo" rows="14" placeholder="Digite o template... Use {{variavel}} para campos dinâmicos."></textarea>
+            </div>
+
+            <div class="com-prev-pane">
+              <label>Preview</label>
+              <div id="comPreview" class="com-preview">—</div>
+              <div class="com-prev-acts">
+                <button class="btn-ghost" id="btnComCopy">📋 Copiar</button>
+                <button class="btn-wa" id="btnComWa"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M19.1 17.3c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.5-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.7-1.7-1-2.3-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.2 3.4 5.3 4.7.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM16 3C8.8 3 3 8.8 3 16c0 2.3.6 4.4 1.7 6.3L3 29l6.8-1.8c1.8 1 3.9 1.6 6.1 1.6h.1C23.2 28.8 29 23 29 15.8 29 8.8 23.2 3 16 3zm0 23.8c-1.9 0-3.8-.5-5.4-1.5l-.4-.2-4 1.1 1.1-3.9-.3-.4C6 20.3 5.4 18.2 5.4 16c0-5.9 4.8-10.6 10.6-10.6 2.8 0 5.5 1.1 7.5 3.1s3.1 4.7 3.1 7.5c0 5.9-4.7 10.8-10.6 10.8z"/></svg> Abrir WhatsApp</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ══ BANDEJA DE RESERVAS ═════════════════════════════════════════════ -->
 <div id="viewBandejaReservas" class="view">
   <div class="content">
@@ -1646,6 +1746,6 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=0.17.5"></script>
+<script src="app.js?v=0.18.0"></script>
 </body>
 </html>

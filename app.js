@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 
-console.log("NORDAPP v0.17.5 · Confirmadas recentes na bandeja · 2026-11-28");
+console.log("NORDAPP v0.18.0 · Comunicações + limpeza tiles · 2026-11-29");
 
 // ── SUPABASE (mesma BD da app atual) ──────────────────────────────────
 var SB_URL = "https://cmtbmpzklorhmgkwvcfa.supabase.co";
@@ -230,7 +230,7 @@ function updatePainelHeader(){
     document.getElementById("userPillRole").textContent = (ROLE_LABELS[currentRole] || currentRole).replace(/^[^\s]+\s/, "");
   }
   // Build stamp
-  document.getElementById("buildStamp").textContent = "NORDAPP v0.17.5 · build 2026-11-28";
+  document.getElementById("buildStamp").textContent = "NORDAPP v0.18.0 · build 2026-11-29";
 }
 
 function renderPainelGrid(){
@@ -273,11 +273,9 @@ var HUB_CONFIG = {
     view: "viewHubVendas",
     tiles: [
       { id:"bandeja", icon:"🔔", title:"Bandeja", sub:"Pre-reservas e pendentes", badge:"bandejaBadge" },
-      { id:"reservas", icon:"📋", title:"Reservas", sub:"Lista do mês" },
       { id:"disponibilidade", icon:"📅", title:"Disponibilidade", sub:"Calendário" },
       { id:"hospedes", icon:"👥", title:"Hóspedes", sub:"CRM e histórico" },
-      { id:"receita_antecipada", icon:"⏳", title:"Receita Antecipada", sub:"Anticipos stays futuras" },
-      { id:"comunicacoes", icon:"💬", title:"Comunicações", sub:"Templates e envios" }
+      { id:"comunicacoes", icon:"💬", title:"Comunicações", sub:"Templates WhatsApp" }
     ]
   },
   hubDespesas: {
@@ -298,6 +296,7 @@ var HUB_CONFIG = {
       { id:"ingresos", icon:"📈", title:"Ingresos", sub:"Vendas e ocupação" },
       { id:"egresos", icon:"📉", title:"Egresos", sub:"Análise de gastos", onlyRoles:["master","administracao","auditor"] },
       { id:"retiros_socios", icon:"💼", title:"Retiros Sócios", sub:"Distribuições", onlyRoles:["master","administracao","auditor"] },
+      { id:"receita_antecipada", icon:"⏳", title:"Receita Antecipada", sub:"Antecipos stays futuras", onlyRoles:["master","administracao","auditor"] },
       { id:"simples_nacional", icon:"🧾", title:"Simples Nacional", sub:"Base DAS", onlyRoles:["master","administracao","auditor"] },
       { id:"comissoes", icon:"💰", title:"Comissões", sub:"Por canal / agente" }
     ]
@@ -309,10 +308,7 @@ var HUB_CONFIG = {
       { id:"anulados", icon:"🗑", title:"Anulados", sub:"Auditoria de movimentos apagados", onlyRoles:["master","administracao","auditor"] },
       { id:"usuarios", icon:"👥", title:"Usuários", sub:"CRUD", onlyRoles:["master"] },
       { id:"permissoes", icon:"🔐", title:"Permissões", sub:"Por role", onlyRoles:["master"] },
-      { id:"configuracoes", icon:"⚙", title:"Configurações", sub:"Regime SN, taxas, dados LG" },
-      { id:"templates", icon:"💬", title:"Templates", sub:"WhatsApp / Email" },
-      { id:"calculadora", icon:"🧮", title:"Calculadora", sub:"Câmbio BNA" },
-      { id:"consorcio", icon:"🏢", title:"Consórcio", sub:"Em breve" }
+      { id:"configuracoes", icon:"⚙", title:"Configurações", sub:"Regime SN, taxas, dados LG" }
     ]
   }
 };
@@ -355,6 +351,7 @@ function goToModule(moduleId, parentHubId, title){
   if(moduleId === "ingresos"){ goToIngresos(); return; }
   if(moduleId === "disponibilidade"){ goToCalendario(); return; }
   if(moduleId === "bandeja"){ goToBandejaReservas(); return; }
+  if(moduleId === "comunicacoes"){ goToComunicacoes(); return; }
   if(moduleId === "caixa"){ goToCaixa(); return; }
   if(moduleId === "egresos"){ goToEgresos(); return; }
   if(moduleId === "retiros_socios"){ goToRetiros(); return; }
@@ -5058,6 +5055,228 @@ async function goToCalendario(){
 }
 
 // ═════════════════════════════════════════════════════════════════════
+// COMUNICAÇÕES · Templates WhatsApp
+// ═════════════════════════════════════════════════════════════════════
+var _comTemplates = [];
+var _comAtual = null;
+var _comReservaPreview = null;
+var _comReservasCache = null;
+
+var COM_DADOS_FICTICIOS = {
+  nome: "Ana Martinez",
+  codigo: "26-11-0001",
+  checkin: "15/12/2026",
+  checkout: "18/12/2026",
+  noites: "3",
+  pax: "2A+1C",
+  apto: "Loft 04",
+  total: "1.800,00",
+  antecipo: "900,00",
+  saldo: "900,00",
+  pix_chave: "24.123.456/0001-00",
+  pix_banco: "Inter",
+  link_rsv: "https://matfraga-gh.github.io/nordapp/#reserva/26-11-0001"
+};
+
+async function goToComunicacoes(){
+  showView("viewComunicacoes");
+  _comAtual = null;
+  document.getElementById("comEditor").style.display = "none";
+  document.getElementById("comVazio").style.display = "";
+  await loadComTemplates();
+  await loadComReservasSelect();
+}
+
+async function loadComTemplates(){
+  var r = await api("templates_comunicacao?order=categoria.asc,nome.asc");
+  _comTemplates = r || [];
+  renderComLista();
+}
+
+function renderComLista(){
+  var lista = document.getElementById("comLista");
+  var busca = (document.getElementById("comBusca").value || "").toLowerCase();
+  var cat = document.getElementById("comCategoria").value;
+  var filtered = _comTemplates.filter(function(t){
+    if(cat && t.categoria !== cat) return false;
+    if(busca && t.nome.toLowerCase().indexOf(busca) < 0 && t.chave.toLowerCase().indexOf(busca) < 0) return false;
+    return true;
+  });
+  if(filtered.length === 0){
+    lista.innerHTML = '<div class="empty" style="padding:20px;text-align:center;color:var(--muted)">Nenhum template</div>';
+    return;
+  }
+  var catIcons = { reserva:'📋', pagamento:'💰', pre_arrival:'🏠', pos_stay:'🙏', outro:'💬' };
+  lista.innerHTML = filtered.map(function(t){
+    var ativo = (_comAtual && _comAtual.id === t.id) ? ' ativo' : '';
+    var ic = catIcons[t.categoria] || '💬';
+    return '<div class="com-item'+ativo+'" data-id="'+t.id+'">' +
+             '<div class="com-item-ic">'+ic+'</div>' +
+             '<div class="com-item-txt">' +
+               '<div class="com-item-nome">'+escapeHtml(t.nome)+'</div>' +
+               '<div class="com-item-chave">'+escapeHtml(t.chave)+'</div>' +
+             '</div>' +
+           '</div>';
+  }).join("");
+  lista.querySelectorAll(".com-item").forEach(function(el){
+    el.onclick = function(){ openComTemplate(el.dataset.id); };
+  });
+}
+
+function openComTemplate(id){
+  var t = _comTemplates.find(function(x){ return String(x.id) === String(id); });
+  if(!t) return;
+  _comAtual = t;
+  document.getElementById("comVazio").style.display = "none";
+  document.getElementById("comEditor").style.display = "";
+  document.getElementById("comNome").value = t.nome;
+  document.getElementById("comChave").value = t.chave;
+  document.getElementById("comCat").value = t.categoria;
+  document.getElementById("comCorpo").value = t.corpo || "";
+  document.getElementById("comReservaSel").value = "";
+  _comReservaPreview = null;
+  renderComPreview();
+  renderComLista();
+}
+
+function renderComPreview(){
+  var corpo = document.getElementById("comCorpo").value || "";
+  var dados = _comReservaPreview || COM_DADOS_FICTICIOS;
+  var rendered = corpo.replace(/\{\{(\w+)\}\}/g, function(_, k){
+    return dados[k] !== undefined ? dados[k] : ('{{'+k+'}}');
+  });
+  document.getElementById("comPreview").textContent = rendered;
+}
+
+async function loadComReservasSelect(){
+  if(!_comReservasCache){
+    var r = await api("reservas?select=id,codigo_reserva,nome,checkin,checkout,adultos,criancas,total,anticipo,apto,status,telefone&order=created_at.desc&limit=100");
+    _comReservasCache = r || [];
+  }
+  var sel = document.getElementById("comReservaSel");
+  sel.innerHTML = '<option value="">— preview com dados fictícios —</option>' +
+    _comReservasCache.map(function(r){
+      var cod = r.codigo_reserva || ('#'+r.id);
+      return '<option value="'+r.id+'">'+escapeHtml(cod+' · '+(r.nome||"—"))+'</option>';
+    }).join("");
+}
+
+function buildComDadosFromReserva(r){
+  if(!r) return COM_DADOS_FICTICIOS;
+  function fmt(iso){ if(!iso) return "—"; var p=iso.split("-"); return p[2]+"/"+p[1]+"/"+p[0]; }
+  function fmtN(v){ return Number(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  var noites = 0;
+  if(r.checkin && r.checkout) noites = Math.round((new Date(r.checkout) - new Date(r.checkin))/86400000);
+  var pax = (r.adultos||0)+"A"+(r.criancas>0?"+"+r.criancas+"C":"");
+  var total = Number(r.total)||0;
+  var ant = Number(r.anticipo)||(total*0.5);
+  var saldo = Math.max(total - ant, 0);
+  return {
+    nome: r.nome || "—",
+    codigo: r.codigo_reserva || ("#"+r.id),
+    checkin: fmt(r.checkin),
+    checkout: fmt(r.checkout),
+    noites: String(noites),
+    pax: pax,
+    apto: r.apto || "a confirmar",
+    total: fmtN(total),
+    antecipo: fmtN(ant),
+    saldo: fmtN(saldo),
+    pix_chave: "24.123.456/0001-00",
+    pix_banco: "Inter",
+    link_rsv: "https://matfraga-gh.github.io/nordapp/#reserva/" + (r.codigo_reserva || r.id)
+  };
+}
+
+function onComReservaChange(){
+  var id = document.getElementById("comReservaSel").value;
+  if(!id){ _comReservaPreview = null; renderComPreview(); return; }
+  var r = (_comReservasCache || []).find(function(x){ return String(x.id) === String(id); });
+  _comReservaPreview = buildComDadosFromReserva(r);
+  renderComPreview();
+}
+
+function insertComVar(variable){
+  var ta = document.getElementById("comCorpo");
+  var start = ta.selectionStart, end = ta.selectionEnd;
+  ta.value = ta.value.slice(0, start) + variable + ta.value.slice(end);
+  ta.focus();
+  ta.selectionStart = ta.selectionEnd = start + variable.length;
+  renderComPreview();
+}
+
+async function salvarComTemplate(){
+  if(!_comAtual) return;
+  var payload = {
+    nome: document.getElementById("comNome").value.trim(),
+    chave: document.getElementById("comChave").value.trim(),
+    categoria: document.getElementById("comCat").value,
+    corpo: document.getElementById("comCorpo").value,
+    updated_at: new Date().toISOString()
+  };
+  if(!payload.nome || !payload.chave){ showToast("Nome e chave obrigatórios"); return; }
+  var r;
+  if(_comAtual.id){
+    r = await api("templates_comunicacao?id=eq."+_comAtual.id, "PATCH", payload);
+  } else {
+    r = await api("templates_comunicacao", "POST", payload);
+  }
+  if(!r){ showToast("Erro ao salvar"); return; }
+  showToast("Template salvo ✓");
+  await loadComTemplates();
+  // Reabrir pelo chave (caso id tenha mudado em POST)
+  var t = _comTemplates.find(function(x){ return x.chave === payload.chave; });
+  if(t) openComTemplate(t.id);
+}
+
+async function excluirComTemplate(){
+  if(!_comAtual || !_comAtual.id) return;
+  if(!confirm("Excluir o template \""+_comAtual.nome+"\"?")) return;
+  var r = await api("templates_comunicacao?id=eq."+_comAtual.id, "DELETE");
+  if(r === null){ showToast("Erro ao excluir"); return; }
+  showToast("Template excluído");
+  _comAtual = null;
+  document.getElementById("comEditor").style.display = "none";
+  document.getElementById("comVazio").style.display = "";
+  await loadComTemplates();
+}
+
+function novoComTemplate(){
+  _comAtual = { id: null, nome: "", chave: "", categoria: "reserva", corpo: "" };
+  document.getElementById("comVazio").style.display = "none";
+  document.getElementById("comEditor").style.display = "";
+  document.getElementById("comNome").value = "";
+  document.getElementById("comChave").value = "";
+  document.getElementById("comCat").value = "reserva";
+  document.getElementById("comCorpo").value = "";
+  renderComPreview();
+}
+
+function copiarComPreview(){
+  var txt = document.getElementById("comPreview").textContent;
+  if(!txt){ showToast("Preview vazio"); return; }
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(txt).then(function(){ showToast("Copiado! 📋"); });
+  } else {
+    var ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta);
+    ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+    showToast("Copiado! 📋");
+  }
+}
+
+function abrirComWa(){
+  var txt = document.getElementById("comPreview").textContent;
+  var tel = "";
+  var id = document.getElementById("comReservaSel").value;
+  if(id){
+    var r = (_comReservasCache || []).find(function(x){ return String(x.id) === String(id); });
+    if(r && r.telefone) tel = r.telefone.replace(/\D/g, "");
+  }
+  var url = "https://wa.me/" + tel + "?text=" + encodeURIComponent(txt);
+  window.open(url, "_blank");
+}
+
+// ═════════════════════════════════════════════════════════════════════
 // BANDEJA DE RESERVAS · pendentes de ação
 // ═════════════════════════════════════════════════════════════════════
 var _bandejaData = [];
@@ -5938,6 +6157,29 @@ function init(){
   if(inpPRCam) inpPRCam.addEventListener("input", pagRsvCalcBRL);
   var mPR = document.getElementById("modalPagamentoReserva");
   if(mPR) mPR.addEventListener("click", function(e){ if(e.target === mPR) closePagRsv(); });
+
+  // ─── Comunicações ───
+  var comB = document.getElementById("comBusca");
+  if(comB) comB.addEventListener("input", renderComLista);
+  var comC = document.getElementById("comCategoria");
+  if(comC) comC.addEventListener("change", renderComLista);
+  var comNov = document.getElementById("btnComNovo");
+  if(comNov) comNov.addEventListener("click", novoComTemplate);
+  var comSv = document.getElementById("btnComSave");
+  if(comSv) comSv.addEventListener("click", salvarComTemplate);
+  var comDl = document.getElementById("btnComDel");
+  if(comDl) comDl.addEventListener("click", excluirComTemplate);
+  var comCp = document.getElementById("btnComCopy");
+  if(comCp) comCp.addEventListener("click", copiarComPreview);
+  var comWa = document.getElementById("btnComWa");
+  if(comWa) comWa.addEventListener("click", abrirComWa);
+  var comCo = document.getElementById("comCorpo");
+  if(comCo) comCo.addEventListener("input", renderComPreview);
+  var comRs = document.getElementById("comReservaSel");
+  if(comRs) comRs.addEventListener("change", onComReservaChange);
+  document.querySelectorAll(".com-var").forEach(function(b){
+    b.addEventListener("click", function(){ insertComVar(b.dataset.var); });
+  });
 
   // ─── Calendário ───
   var btnCalPrev = document.getElementById("calMesPrev");

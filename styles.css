@@ -2351,3 +2351,123 @@ a { color: var(--ocean); text-decoration: none; }
 
 .band-sec-ok { border-top: 3px solid #27ae60; opacity: 0.85; }
 .band-sec-ok h3 { color: #196f3d; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   v0.18.0 · Comunicações (Templates WhatsApp)
+   ═══════════════════════════════════════════════════════════════════ */
+
+.com-layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 16px;
+  margin-top: 12px;
+}
+.com-side {
+  background: var(--sand);
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: calc(100vh - 160px);
+}
+.com-filtros { display: flex; flex-direction: column; gap: 8px; }
+.com-filtros input, .com-filtros select {
+  width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--sand-dark);
+  background: #fff; color: var(--ocean); font-size: 13px;
+}
+.com-lista {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.com-item {
+  display: flex; gap: 10px; align-items: center;
+  padding: 10px; background: #fff; border-radius: 6px;
+  cursor: pointer; border: 1px solid transparent;
+}
+.com-item:hover { border-color: var(--sand-dark); }
+.com-item.ativo { background: var(--ocean); color: var(--sand); }
+.com-item.ativo .com-item-chave { color: var(--sand); opacity: 0.7; }
+.com-item-ic { font-size: 20px; }
+.com-item-txt { flex: 1 1 auto; min-width: 0; }
+.com-item-nome { font-weight: 600; font-size: 13px; color: var(--ocean); }
+.com-item.ativo .com-item-nome { color: var(--sand); }
+.com-item-chave { font-size: 11px; color: var(--text-soft); font-family: monospace; }
+.com-novo {
+  width: 100%; padding: 10px; border-radius: 6px;
+  background: var(--sand-mid); color: var(--ocean); font-weight: 600;
+}
+
+.com-main {
+  background: var(--sand);
+  border-radius: 10px;
+  padding: 18px;
+  min-height: 500px;
+}
+.com-vazio {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 400px; color: var(--text-soft); text-align: center;
+}
+.com-header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.com-header > div:first-child { flex: 1 1 auto; }
+.com-header-acts { display: flex; gap: 6px; align-items: flex-start; }
+.com-input-title {
+  width: 100%; padding: 8px 10px; font-size: 16px; font-weight: 700;
+  border: 1px solid var(--sand-dark); border-radius: 6px; background: #fff; color: var(--ocean);
+  margin-bottom: 6px;
+}
+.com-meta { display: flex; gap: 8px; }
+.com-input-small {
+  padding: 5px 8px; font-size: 11px; border: 1px solid var(--sand-dark);
+  border-radius: 4px; background: #fff; color: var(--ocean); font-family: monospace;
+}
+
+.com-reserva-sel { margin-bottom: 14px; }
+.com-reserva-sel label { font-size: 11px; color: var(--ocean); opacity: 0.75; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; display: block; margin-bottom: 4px; }
+.com-reserva-sel select {
+  width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--sand-dark);
+  background: #fff; color: var(--ocean); font-size: 13px;
+}
+
+.com-split {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+}
+.com-edit-pane label, .com-prev-pane label {
+  font-size: 11px; color: var(--ocean); opacity: 0.75; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; display: block; margin-bottom: 6px;
+}
+.com-vars {
+  display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; align-items: center;
+}
+.com-var-label { font-size: 11px; color: var(--text-soft); margin-right: 4px; }
+.com-var {
+  font-family: monospace; font-size: 10.5px; padding: 3px 7px;
+  border: 1px solid var(--sand-dark); border-radius: 3px; background: #fff; color: var(--ocean);
+  cursor: pointer;
+}
+.com-var:hover { background: var(--ocean); color: var(--sand); }
+#comCorpo {
+  width: 100%; min-height: 320px; padding: 12px; border-radius: 6px;
+  border: 1px solid var(--sand-dark); background: #fff; color: var(--ocean);
+  font-family: 'Segoe UI', sans-serif; font-size: 13px; line-height: 1.5; resize: vertical;
+}
+.com-preview {
+  background: #ece5dd;  /* fundo WhatsApp */
+  padding: 14px 16px;
+  border-radius: 8px;
+  color: #303030;
+  font-family: 'Segoe UI', sans-serif;
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  min-height: 320px;
+  border: 1px solid var(--sand-dark);
+}
+.com-prev-acts { display: flex; gap: 8px; margin-top: 10px; }
+.com-prev-acts .btn-ghost, .com-prev-acts .btn-wa { flex: 1 1 auto; justify-content: center; display: inline-flex; align-items: center; gap: 6px; padding: 10px; }
+
+@media (max-width: 900px) {
+  .com-layout { grid-template-columns: 1fr; }
+  .com-split { grid-template-columns: 1fr; }
+  .com-side { max-height: none; }
+}
