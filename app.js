@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 
-console.log("NORDAPP v0.19.2 · Pessoal · cruce comprobantes + extratos · 2026-11-29");
+console.log("NORDAPP v0.20.0 · Reservas isoladas (nordapp_reservas) · 2026-12-02");
 
 // ── SUPABASE (mesma BD da app atual) ──────────────────────────────────
 var SB_URL = "https://cmtbmpzklorhmgkwvcfa.supabase.co";
@@ -230,7 +230,7 @@ function updatePainelHeader(){
     document.getElementById("userPillRole").textContent = (ROLE_LABELS[currentRole] || currentRole).replace(/^[^\s]+\s/, "");
   }
   // Build stamp
-  document.getElementById("buildStamp").textContent = "NORDAPP v0.19.2 · build 2026-11-29";
+  document.getElementById("buildStamp").textContent = "NORDAPP v0.20.0 · build 2026-12-02";
 }
 
 function renderPainelGrid(){
@@ -2109,7 +2109,7 @@ function dreGoMes(delta){
 // Schema reservas hardcodado (confirmado 2026-11-24)
 // Mês de competência = mês do checkin
 async function loadReservasDRE(){
-  var data = await api("reservas?select=id,checkin,checkout,apto,canal,total,adic_valor,svc_cozinheira,svc_early_checkin,svc_late_checkout,svc_outros_valor,devolucao,status&limit=5000");
+  var data = await api("nordapp_reservas?select=id,checkin,checkout,apto,canal,total,adic_valor,svc_cozinheira,svc_early_checkin,svc_late_checkout,svc_outros_valor,devolucao,status&limit=5000");
   return { ok: !!data, rows: data || [] };
 }
 
@@ -5106,7 +5106,7 @@ async function loadCalReservas(y, m){
   // Fetch reservas del período (incluindo que cruzam meses)
   var firstDay = new Date(y, m, 1).toISOString().slice(0,10);
   var lastDay = new Date(y, m+1, 0).toISOString().slice(0,10);
-  var q = "reservas?select=id,apto,checkin,checkout,nome,canal,adultos,criancas,idades_criancas,cafe,cozinheira,adic_early_ci,adic_late_co,pago_anticipo,pago_saldo,anticipo,saldo_cobrado,total,status" +
+  var q = "nordapp_reservas?select=id,apto,checkin,checkout,nome,canal,adultos,criancas,idades_criancas,cafe,cozinheira,adic_early_ci,adic_late_co,pago_anticipo,pago_saldo,anticipo,saldo_cobrado,total,status" +
     "&or=(and(checkin.lte." + lastDay + ",checkout.gte." + firstDay + "))" +
     "&limit=500";
   return await api(q) || [];
@@ -5447,7 +5447,7 @@ async function openFichaHospedeCRM(id){
   if(!h) return;
   _hospedeAtual = h;
   // Buscar reservas do hóspede
-  var r = await api("reservas?hospede_id=eq." + id + "&select=id,codigo_reserva,apto,checkin,checkout,adultos,criancas,total,status,canal&order=checkin.desc");
+  var r = await api("nordapp_reservas?hospede_id=eq." + id + "&select=id,codigo_reserva,apto,checkin,checkout,adultos,criancas,total,status,canal&order=checkin.desc");
   _hospedeReservas = r || [];
   renderHospedeFicha();
   document.getElementById("modalHospede").classList.add("open");
@@ -5671,7 +5671,7 @@ function renderComPreview(){
 
 async function loadComReservasSelect(){
   if(!_comReservasCache){
-    var r = await api("reservas?select=id,codigo_reserva,nome,checkin,checkout,adultos,criancas,total,anticipo,apto,status,telefone&order=created_at.desc&limit=100");
+    var r = await api("nordapp_reservas?select=id,codigo_reserva,nome,checkin,checkout,adultos,criancas,total,anticipo,apto,status,telefone&order=created_at.desc&limit=100");
     _comReservasCache = r || [];
   }
   var sel = document.getElementById("comReservaSel");
@@ -5820,7 +5820,7 @@ async function goToBandejaReservas(){
 async function renderBandejaReservas(){
   var body = document.getElementById("bandejaBody");
   // Pendentes + confirmadas recentes (últimas 48h) + ficha completa
-  var r = await api("reservas?select=id,codigo_reserva,nome,apto,checkin,checkout,adultos,criancas,total,anticipo,status,canal,telefone,email,obs_comercial,adic_cafe,adic_cozinheira,adic_early_ci,adic_late_co,aguardando_desde,data_confirmacao,pago_anticipo,pago_saldo,created_at&status=in.(pre_reserva,em_cotizacao,cotizacao_enviada,aceita_pendente_dados,aguardando_anticipo,confirmada)&order=created_at.desc");
+  var r = await api("nordapp_reservas?select=id,codigo_reserva,nome,apto,checkin,checkout,adultos,criancas,total,anticipo,status,canal,telefone,email,obs_comercial,adic_cafe,adic_cozinheira,adic_early_ci,adic_late_co,aguardando_desde,data_confirmacao,pago_anticipo,pago_saldo,created_at&status=in.(pre_reserva,em_cotizacao,cotizacao_enviada,aceita_pendente_dados,aguardando_anticipo,confirmada)&order=created_at.desc");
   if(!r){ body.innerHTML = '<div class="empty">Erro ao carregar</div>'; return; }
   _bandejaData = r;
 
@@ -5967,13 +5967,13 @@ function bandRow(res){
 var _pagRsvAtual = null;
 
 async function openPagamentoReservaModal(reservaId, tipoDefault){
-  var r = await api("reservas?id=eq." + reservaId + "&select=*");
+  var r = await api("nordapp_reservas?id=eq." + reservaId + "&select=*");
   if(!r || r.length === 0){ showToast("Reserva não encontrada"); return; }
   var res = r[0];
   _pagRsvAtual = res;
 
   // Buscar pagamentos já registrados
-  var pags = await api("pagamentos_reserva?reserva_id=eq." + reservaId + "&anulado=is.false&select=*");
+  var pags = await api("nordapp_pagamentos_reserva?reserva_id=eq." + reservaId + "&anulado=is.false&select=*");
   pags = pags || [];
   var totalPago = pags.reduce(function(s,p){ return s + (Number(p.valor_brl||p.valor)||0); }, 0);
   var saldo = Number(res.total||0) - totalPago;
@@ -6061,7 +6061,7 @@ async function salvarPagamentoReserva(){
     registrado_por: (window._session && window._session.user && window._session.user.email) || 'app'
   };
 
-  var r = await api("pagamentos_reserva", "POST", payload);
+  var r = await api("nordapp_pagamentos_reserva", "POST", payload);
   if(!r){ showToast("Erro ao salvar pagamento"); btn.disabled = false; btn.textContent = "Registrar pagamento e confirmar reserva"; return; }
 
   // Atualizar status da reserva
@@ -6077,7 +6077,7 @@ async function salvarPagamentoReserva(){
     patch.saldo_cobrado = valor_brl;
   }
   if(Object.keys(patch).length > 0){
-    await api("reservas?id=eq." + _pagRsvAtual.id, "PATCH", patch);
+    await api("nordapp_reservas?id=eq." + _pagRsvAtual.id, "PATCH", patch);
   }
 
   btn.disabled = false; btn.textContent = "Registrar pagamento e confirmar reserva";
@@ -6111,11 +6111,11 @@ async function openFichaHospede(id){
   var r = (_calReservas || []).find(function(x){ return String(x.id) === String(id); });
   if(!r){
     // Fetch individual se não está no cache
-    var full = await api("reservas?id=eq." + id + "&select=*");
+    var full = await api("nordapp_reservas?id=eq." + id + "&select=*");
     if(full && full.length > 0) r = full[0];
   } else {
     // Pegar dados completos (campos que o calendário não trazia)
-    var full = await api("reservas?id=eq." + id + "&select=*");
+    var full = await api("nordapp_reservas?id=eq." + id + "&select=*");
     if(full && full.length > 0) r = full[0];
   }
   if(!r){ showToast("Reserva não encontrada"); return; }
@@ -6280,7 +6280,7 @@ function _collectFichaPayload(){
 async function saveFicha(){
   if(!_fichaReserva){ showToast("Sem reserva ativa"); return; }
   var p = _collectFichaPayload();
-  var r = await api("reservas?id=eq." + _fichaReserva.id, "PATCH", p);
+  var r = await api("nordapp_reservas?id=eq." + _fichaReserva.id, "PATCH", p);
   if(!r){ showToast("Erro ao salvar"); return; }
   showToast("Ficha atualizada ✓");
   closeFichaModal();
@@ -6298,7 +6298,7 @@ async function fazerCheckin(){
   } else {
     patch = { data_hora_checkin: new Date().toISOString(), checkin_por: user };
   }
-  var r = await api("reservas?id=eq." + _fichaReserva.id, "PATCH", patch);
+  var r = await api("nordapp_reservas?id=eq." + _fichaReserva.id, "PATCH", patch);
   if(!r){ showToast("Erro"); return; }
   showToast(patch.data_hora_checkin ? "Check-in registrado ✓" : "Check-in desfeito");
   openFichaHospede(_fichaReserva.id);
@@ -6324,7 +6324,7 @@ async function fazerCheckout(){
       co_obs: document.getElementById("fkCoObs").value.trim() || null
     };
   }
-  var r = await api("reservas?id=eq." + _fichaReserva.id, "PATCH", patch);
+  var r = await api("nordapp_reservas?id=eq." + _fichaReserva.id, "PATCH", patch);
   if(!r){ showToast("Erro"); return; }
   showToast(patch.data_hora_checkout ? "Check-out registrado ✓" : "Check-out desfeito");
   openFichaHospede(_fichaReserva.id);
@@ -6334,7 +6334,7 @@ async function fazerCheckout(){
 async function cancelarReserva(){
   if(!_fichaReserva) return;
   if(!confirm("Cancelar esta reserva?")) return;
-  var r = await api("reservas?id=eq." + _fichaReserva.id, "PATCH", { status: 'cancelada' });
+  var r = await api("nordapp_reservas?id=eq." + _fichaReserva.id, "PATCH", { status: 'cancelada' });
   if(!r){ showToast("Erro"); return; }
   showToast("Reserva cancelada");
   closeFichaModal();
@@ -6432,7 +6432,7 @@ async function enviarPreReserva(){
     codigo_reserva: codigo
   };
 
-  var r = await api("reservas", "POST", payload);
+  var r = await api("nordapp_reservas", "POST", payload);
   btn.disabled = false; btn.textContent = "Enviar pré-reserva";
   if(!r){ alert("Erro ao enviar. Tente novamente."); return; }
   var created = Array.isArray(r) ? r[0] : r;
@@ -6442,7 +6442,7 @@ async function enviarPreReserva(){
 
 async function showPublicCompletar(codigo){
   // Buscar reserva pelo código
-  var r = await api("reservas?codigo_reserva=eq." + encodeURIComponent(codigo) + "&select=*");
+  var r = await api("nordapp_reservas?codigo_reserva=eq." + encodeURIComponent(codigo) + "&select=*");
   if(!r || r.length === 0){
     document.getElementById("pbcCodigo").textContent = "Reserva não encontrada";
     document.getElementById("pbcResumo").innerHTML = "Verifique o link ou entre em contato com a Pousada.";
@@ -6516,11 +6516,11 @@ async function enviarCompletarDados(){
     obs_comercial: document.getElementById("pbcObs").value.trim() || null,
     status: 'aguardando_anticipo'
   };
-  var r = await api("reservas?id=eq." + id, "PATCH", patch);
+  var r = await api("nordapp_reservas?id=eq." + id, "PATCH", patch);
   btn.disabled = false; btn.textContent = "Confirmar Reserva";
   if(!r){ alert("Erro ao enviar"); return; }
   // Buscar código para mostrar
-  var r2 = await api("reservas?id=eq." + id + "&select=codigo_reserva");
+  var r2 = await api("nordapp_reservas?id=eq." + id + "&select=codigo_reserva");
   var codigo = r2 && r2.length > 0 ? r2[0].codigo_reserva : id;
   showPublicOk(codigo, 'confirmada');
 }
